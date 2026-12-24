@@ -1,0 +1,66 @@
+name: Luban NG - Fondations Windows
+on:
+  push:
+    branches: [feat/00abc-fondations]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ng-foundations-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    name: Windows x64, Electron et tests hors machine
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.19.6'
+      - name: Préparer Git Bash et npm
+        run: |
+          echo "$(cygpath -w /usr/bin)" >> "$GITHUB_PATH"
+          npm install --global npm@9.9.4 --no-fund --no-audit
+          git submodule status --recursive
+      - name: Installer les versions verrouillées et reconstruire les modules natifs
+        id: install
+        run: |
+          node -v
+          npm -v
+          npm ci --no-fund --no-audit
+          npm run build:platform
+      - name: Vérifier les révisions, les binaires et le port factice
+        if: '!cancelled()'
+        run: python -B scripts/doctor.py
+      - name: Tester le diagnostic dans des clones temporaires
+        if: '!cancelled()'
+        run: python -B -m unittest discover -s tools/tests -p test_doctor.py -v
+      - name: Exécuter tous les tests Tape
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: npm test
+      - name: Vérifier le code et les styles
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: npm run lint
+      - name: Compiler l’application sans créer ni publier d’installateur
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: |
+          npm run build
+          test -s dist/Luban/src/main.js
+          test -s dist/Luban/src/electron-app/ngProfile.js
+          test -s dist/Luban/src/app/index.html

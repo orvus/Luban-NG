@@ -68,8 +68,8 @@ const settings = {
 
             // keys or params to lookup language from
             lookupQuerystring: 'lang',
-            lookupCookie: 'lang',
-            lookupLocalStorage: 'lang',
+            lookupCookie: 'luban-ng-lang',
+            lookupLocalStorage: 'luban-ng-lang',
 
             // cache user language on
             caches: ['localStorage', 'cookie']

@@ -47,7 +47,6 @@ export const actions = {
     resetUserConfig: () => (dispatch) => {
         api.resetUserConfig().then(() => {
             storeManager.clear();
-            window.localStorage.clear();
             i18n.clearCookies();
             dispatch(projectActions.cleanAllRecentFiles());
             UniApi.Window.forceReload();

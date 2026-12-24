@@ -1,6 +1,6 @@
 # 00A — Reproduire l’environnement de développement sur Windows et WSL
 
-**Statut** · todo
+**Statut** · active
 
 **Priorité** · P0
 

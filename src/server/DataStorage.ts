@@ -94,7 +94,7 @@ class DataStorage {
             this.userDataDir = global.luban.userDataDir;
             // this.userDataDir = process.env.USER_DATA_DIR;
         } else {
-            this.userDataDir = path.resolve('./');
+            this.userDataDir = path.resolve('./.luban-ng');
         }
 
         log.info(`Initialize data storage at directory: ${this.userDataDir}`);

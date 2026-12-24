@@ -4,7 +4,7 @@ import fileMenu from './fileMenu';
 import editMenu from './editMenu';
 import settingsMenu from './settingsMenu';
 import windowMenu from './windowMenu';
-import helpMenu from './helpMenu';
+import helpMenu, { showAbout } from './helpMenu';
 
 const menuItems = [
     fileMenu,
@@ -25,9 +25,9 @@ function getMenuItems() {
         if (process.platform === 'darwin') {
             // About
             menuItems.unshift({
-                label: app.getName(), // 'Luban Next'
+                label: app.getName(),
                 submenu: [
-                    { role: 'about', label: 'key_menu_About' },
+                    { id: 'app-about', label: 'key-App/About-Title', click: showAbout },
                     { type: 'separator' },
                     {
                         label: 'key-App/Menu-Preferences',

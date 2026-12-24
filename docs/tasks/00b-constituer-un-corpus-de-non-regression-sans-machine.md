@@ -1,6 +1,6 @@
 # 00B — Constituer un corpus de non-régression sans machine
 
-**Statut** · todo
+**Statut** · active
 
 **Priorité** · P0
 

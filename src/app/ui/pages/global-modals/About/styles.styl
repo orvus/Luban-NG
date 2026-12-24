@@ -1,0 +1,43 @@
+.about {
+    max-width: 448px
+    color: #45484c
+    line-height: 1.55
+
+    p {
+        margin: 12px 0
+    }
+
+    .heading, .source {
+        display: flex
+        align-items: baseline
+        flex-wrap: wrap
+
+        > :not(:last-child) {
+            margin-right: 12px
+        }
+    }
+
+    .heading {
+        strong {
+            font-size: 22px
+            color: #222426
+        }
+
+        code {
+            overflow-wrap: anywhere
+            color: #555b64
+        }
+    }
+
+    .source {
+        justify-content: space-between
+        overflow-wrap: anywhere
+    }
+
+    .status {
+        border-top: 1px solid #e1e4e6
+        padding-top: 12px
+        margin: 16px 0 0
+        color: #555b64
+    }
+}

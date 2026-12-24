@@ -2,7 +2,7 @@ import path from 'path';
 import pkg from '../../package.json';
 
 // RCFile
-const RCFILE = '.snapmaker-luban.json';
+const RCFILE = '.luban-ng.json';
 
 // Secret
 const secret = pkg.version;
@@ -19,7 +19,7 @@ export function resolveServerPath(...segments) {
 }
 
 export default {
-    rcfile: path.resolve(getUserHome(), RCFILE),
+    rcfile: path.resolve(global.luban?.userDataDir || getUserHome(), RCFILE),
     verbosity: 0,
     version: pkg.version,
 
@@ -187,7 +187,7 @@ export default {
 
             // keys or params to lookup language from
             lookupQuerystring: 'lang',
-            lookupCookie: 'lang',
+            lookupCookie: 'luban-ng-lang',
             lookupSession: 'lang',
 
             // cache user language

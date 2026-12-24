@@ -19,7 +19,6 @@ import {
 } from '../../constants/machines';
 import { valueOf } from '../../lib/contants-utils';
 import { controller } from '../../communication/socket-communication';
-import i18n from '../../lib/i18n';
 import log from '../../lib/log';
 import { SnapmakerOriginalExtendedMachine, SnapmakerOriginalMachine } from '../../machines';
 import { PresetModel } from '../../preset-model';
@@ -85,13 +84,6 @@ const INITIAL_STATE = {
     // security warning
     shouldShowCncWarning: true,
 
-    // region Auto Update
-    autoupdateMessage: '',
-    // Whether to check for available updates when the software is opened
-    shouldCheckForUpdate: true,
-    // Whether an update is being downloaded
-    isDownloading: false,
-    // endregion
     use4Axis: true,
     // use multiple engine
     multipleEngine: false,
@@ -116,14 +108,6 @@ export const actions = {
 
         // actions.__init4Axis(dispatch);
 
-        if (machineStore.get('shouldCheckForUpdate') === false) {
-            const shouldCheckForUpdate = false;
-            dispatch(
-                baseActions.updateState({
-                    shouldCheckForUpdate: shouldCheckForUpdate
-                })
-            );
-        }
         const printingArrangeSettings = printingStore.get(
             'printingArrangeSettings'
         );
@@ -456,26 +440,6 @@ export const actions = {
         );
     },
 
-    // region Auto Update (need refactor)
-    // TODO: Move Auto-Update code somewhere else.
-    updateAutoupdateMessage: (autoupdateMessage) => (dispatch) => {
-        dispatch(
-            baseActions.updateState({
-                autoupdateMessage: i18n._(autoupdateMessage)
-            })
-        );
-    },
-    updateIsDownloading: (isDownloading) => (dispatch) => {
-        dispatch(baseActions.updateState({ isDownloading: isDownloading }));
-    },
-    updateShouldCheckForUpdate: (shouldCheckForUpdate) => (dispatch) => {
-        dispatch(
-            baseActions.updateState({
-                shouldCheckForUpdate: shouldCheckForUpdate
-            })
-        );
-        machineStore.set('shouldCheckForUpdate', shouldCheckForUpdate);
-    },
     updateArrangeSettings: (printingArrangeSettings) => (dispatch) => {
         dispatch(baseActions.updateState({ printingArrangeSettings }));
         printingStore.set(

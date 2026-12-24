@@ -11,7 +11,6 @@ import { Provider } from 'react-redux';
 
 import settings from './config/settings';
 import { controller } from './communication/socket-communication';
-import { initialize } from './lib/gaEvent';
 import log from './lib/log';
 import user from './lib/user';
 import reduxStore from './store';
@@ -78,7 +77,7 @@ series([
             });
     },
 ], () => {
-    log.info(`Launching Luban Next v${settings.version}...`);
+    log.info(`Launching Luban NG v${settings.version}...`);
 
     // Prevent browser from loading a drag-and-dropped file
     // http://stackoverflow.com/questions/6756583/prevent-browser-from-loading-a-drag-and-dropped-file
@@ -102,8 +101,6 @@ series([
 
     const container = document.createElement('div');
     document.body.appendChild(container);
-    const userId = machineStore.get('userId');
-    initialize(userId);
 
     const root = createRoot(container);
     root.render(

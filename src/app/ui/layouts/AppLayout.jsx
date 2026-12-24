@@ -1,7 +1,7 @@
 import classNames from 'classnames';
 import i18next from 'i18next';
 import isElectron from 'is-electron';
-import { cloneDeep, includes, throttle } from 'lodash';
+import { cloneDeep, includes } from 'lodash';
 import Mousetrap from 'mousetrap';
 import PropTypes from 'prop-types';
 import React from 'react';
@@ -40,16 +40,13 @@ import i18n from '../../lib/i18n';
 import UniApi from '../../lib/uni-api';
 import { getCurrentHeadType } from '../../lib/url-utils';
 import Anchor from '../components/Anchor';
-import { Button } from '../components/Buttons';
-import Checkbox from '../components/Checkbox';
 import Modal from '../components/Modal/tileModal';
 import Space from '../components/Space';
 import SvgIcon from '../components/SvgIcon';
 import CaseResource from '../pages/CaseResource/index';
+import About from '../pages/global-modals/About';
 import FirmwareTool from '../pages/global-modals/FirmwareTool';
 import Settings from '../pages/global-modals/settings-modal';
-import SoftwareUpdate from '../pages/global-modals/SoftwareUpdate';
-import DownloadUpdate from '../pages/global-modals/SoftwareUpdate/DownloadUpdate';
 import { renderModal } from '../utils';
 import { AppBar } from '../views/AppBar';
 import ModelExporter from '../widgets/PrintingVisualizer/ModelExporter';
@@ -78,10 +75,6 @@ class AppLayout extends React.PureComponent {
         enableMenu: PropTypes.func.isRequired,
         updateMenu: PropTypes.func.isRequired,
         loadCase: PropTypes.func.isRequired,
-        shouldCheckForUpdate: PropTypes.bool.isRequired,
-        updateIsDownloading: PropTypes.func.isRequired,
-        updateAutoupdateMessage: PropTypes.func.isRequired,
-        updateShouldCheckForUpdate: PropTypes.func.isRequired,
         children: PropTypes.array.isRequired,
         restartGuideTours: PropTypes.func.isRequired,
         machineInfo: PropTypes.object.isRequired,
@@ -108,16 +101,11 @@ class AppLayout extends React.PureComponent {
     state = {
         showSettingsModal: false,
         showDevelopToolsModal: false,
-        showDownloadUpdateModal: false,
-        showCheckForUpdatesModal: false,
-        releaseNotes: '',
-        prevVersion: '',
-        version: ''
+        showAboutModal: false
     };
 
     activeTab = '';
 
-    downloadingRef = React.createRef(false);
     caseResourceModalRef = React.createRef(null);
 
     actions = {
@@ -202,94 +190,16 @@ class AppLayout extends React.PureComponent {
                 showDevelopToolsModal: true
             });
         },
-        startingDownloadUpdate: throttle(() => {
-            if (this.downloadingRef.current) {
-                UniApi.Update.downloadHasStarted();
-            } else {
-                this.downloadingRef.current = true;
-                const { ipcRenderer } = window.require('electron');
-                ipcRenderer.send('startingDownloadUpdate');
-            }
-        }, 300),
-        renderCheckForUpdatesModal: () => {
-            const onClose = () => {
-                this.setState({
-                    showCheckForUpdatesModal: false
-                });
-            };
-            return renderModal({
-                title: i18n._('key-App/Settings/SoftwareUpdate-Software Update'),
-                renderBody: () => {
-                    return (<SoftwareUpdate />);
-                },
-                shouldRenderFooter: false,
-                renderFooter() {
-                    return null;
-                },
-                onClose,
-                actions: []
-            });
+        showAbout: () => {
+            this.setState({ showAboutModal: true });
         },
-        renderDownloadUpdateModal: () => {
-            const { releaseNotes, releaseChangeLog, prevVersion, version } = this.state;
-            const { shouldCheckForUpdate } = this.props;
-            const onClose = () => {
-                this.setState({
-                    showDownloadUpdateModal: false
-                });
-            };
+        renderAboutModal: () => {
+            const onClose = () => this.setState({ showAboutModal: false });
             return renderModal({
-                title: i18n._('key-App/Update-Update Snapmaker Luban'),
-                renderBody: () => {
-                    return (
-                        <DownloadUpdate
-                            releaseNotes={releaseNotes}
-                            releaseChangeLog={releaseChangeLog}
-                            prevVersion={prevVersion}
-                            version={version}
-                        />
-                    );
-                },
-                renderFooter: () => {
-                    return (
-                        <div className="sm-flex justify-space-between">
-                            <div className="display-inline height-32">
-                                <Checkbox
-                                    checked={shouldCheckForUpdate}
-                                    onChange={(event) => {
-                                        this.props.updateShouldCheckForUpdate(event.target.checked);
-                                    }}
-
-                                />
-                                <span className="margin-left-4">
-                                    {i18n._('key-App/Settings/SoftwareUpdate-Automatically check for updates')}
-                                </span>
-                            </div>
-                            <div className="display-inline">
-                                <Button
-                                    priority="level-two"
-                                    className="margin-left-8"
-                                    width="96px"
-                                    type="default"
-                                    onClick={onClose}
-                                >
-                                    {i18n._('key-App/Update-Later')}
-                                </Button>
-                                <Button
-                                    priority="level-two"
-                                    className="margin-left-8"
-                                    width="auto"
-                                    type="primary"
-                                    onClick={() => this.actions.startingDownloadUpdate()}
-                                >
-                                    {i18n._('key-App/Update-Update Now')}
-                                </Button>
-                            </div>
-                        </div>
-                    );
-                },
+                title: i18n._('key-App/About-Title'),
+                renderBody: () => <About />,
                 onClose,
-                actions: []
+                actions: [{ name: i18n._('key-App/About-Close'), isPrimary: true, onClick: onClose }]
             });
         },
         renderCaseResource: () => {
@@ -306,22 +216,6 @@ class AppLayout extends React.PureComponent {
                     <CaseResource isPopup onClose={onClose} key="case-resource-popup" onCallBack={onCallBack} />
                 </Modal>
             );
-        },
-        showCheckForUpdates: () => {
-            this.setState({
-                showCheckForUpdatesModal: true
-            });
-        },
-        showDownloadUpdate: (downloadInfo) => {
-            if (downloadInfo) {
-                this.setState({
-                    releaseNotes: downloadInfo.releaseNotes,
-                    releaseChangeLog: downloadInfo.releaseChangeLog,
-                    prevVersion: downloadInfo.prevVersion,
-                    version: downloadInfo.version,
-                    showDownloadUpdateModal: true
-                });
-            }
         },
         renderSavedModal: () => {
             // TODO, add a component
@@ -579,23 +473,6 @@ class AppLayout extends React.PureComponent {
             });
         },
         initUniEvent: () => {
-            UniApi.Event.on('message', (event, message) => {
-                this.props.updateAutoupdateMessage(message);
-            });
-            UniApi.Event.on('download-has-started', () => {
-                this.props.updateIsDownloading(true);
-            });
-            UniApi.Event.on('update-should-check-for-update', (event, checkForUpdate) => {
-                this.props.updateShouldCheckForUpdate(checkForUpdate);
-            });
-            UniApi.Event.on('update-available', (event, downloadInfo) => {
-                UniApi.Event.emit('tile-modal:download-update.show', downloadInfo);
-            });
-            UniApi.Event.on('is-replacing-app-now', (event, downloadInfo) => {
-                UniApi.Update.isReplacingAppNow(downloadInfo);
-                this.downloadingRef.current = false;
-                this.props.updateIsDownloading(false);
-            });
             UniApi.Event.on('open-file', (event, file, arr) => {
                 this.actions.openProject(file);
                 if (arr && arr.length) {
@@ -708,9 +585,6 @@ class AppLayout extends React.PureComponent {
             });
 
             // help
-            UniApi.Event.on('check-for-updates.show', (event, ...args) => {
-                UniApi.Event.emit('appbar-menu:check-for-updates.show', ...args);
-            });
             UniApi.Event.on('dev-tool.reset-configurations', (event, ...args) => {
                 UniApi.Event.emit('appbar-menu:dev-tool.reset-configurations', ...args);
             });
@@ -975,29 +849,26 @@ class AppLayout extends React.PureComponent {
         this.actions.initFileOpen();
         UniApi.Event.on('appbar-menu:preferences.show', this.actions.showPreferences);
         UniApi.Event.on('appbar-menu:developer-tools.show', this.actions.showDevelopTools);
-        UniApi.Event.on('appbar-menu:check-for-updates.show', this.actions.showCheckForUpdates);
+        UniApi.Event.on('appbar-menu:about.show', this.actions.showAbout);
         UniApi.Event.on('appbar-menu:longterm-backup-config', this.actions.longTermBackupConfig);
-        UniApi.Event.on('tile-modal:download-update.show', this.actions.showDownloadUpdate);
     }
 
     componentWillUnmount() {
         UniApi.Event.off('appbar-menu:preferences.show', this.actions.showPreferences);
         UniApi.Event.off('appbar-menu:developer-tools.show', this.actions.showDevelopTools);
-        UniApi.Event.off('appbar-menu:check-for-updates.show', this.actions.showCheckForUpdates);
+        UniApi.Event.off('appbar-menu:about.show', this.actions.showAbout);
         UniApi.Event.off('appbar-menu:longterm-backup-config', this.actions.longTermBackupConfig);
-        UniApi.Event.off('tile-modal:download-update.show', this.actions.showDownloadUpdate);
     }
 
     render() {
-        const { showSettingsModal, showDevelopToolsModal, showCheckForUpdatesModal, showDownloadUpdateModal } = this.state;
+        const { showSettingsModal, showDevelopToolsModal, showAboutModal } = this.state;
         const { showSavedModal, showArrangeModelsError } = this.props;
         return (
             <div className={isElectron() ? null : 'appbar'}>
                 <AppBar />
                 {showSettingsModal ? this.actions.renderSettingModal() : null}
                 {showDevelopToolsModal ? this.actions.renderDevelopToolsModal() : null}
-                {showCheckForUpdatesModal ? this.actions.renderCheckForUpdatesModal() : null}
-                {showDownloadUpdateModal ? this.actions.renderDownloadUpdateModal() : null}
+                {showAboutModal ? this.actions.renderAboutModal() : null}
                 {showSavedModal ? this.actions.renderSavedModal() : null}
                 {showArrangeModelsError ? this.actions.renderArrangeModelsError() : null}
                 {this.actions.renderCaseResource()}
@@ -1012,7 +883,6 @@ class AppLayout extends React.PureComponent {
 const mapStateToProps = (state) => {
     const machineInfo = state.machine;
     const { currentModalPath } = state.appbarMenu;
-    const { shouldCheckForUpdate } = machineInfo;
     const { modelGroup } = state.printing;
     const {
         showSavedModal,
@@ -1027,7 +897,6 @@ const mapStateToProps = (state) => {
     return {
         currentModalPath: currentModalPath ? currentModalPath.slice(1) : currentModalPath, // exclude hash character `#`
         machineInfo,
-        shouldCheckForUpdate,
         store: state,
         modelGroup,
         showSavedModal,
@@ -1059,9 +928,6 @@ const mapDispatchToProps = (dispatch) => {
         initMenuLanguage: () => dispatch(menuActions.initMenuLanguage()),
         enableMenu: () => dispatch(menuActions.enableMenu()),
         disableMenu: () => dispatch(menuActions.disableMenu()),
-        updateShouldCheckForUpdate: (shouldAutoUpdate) => dispatch(machineActions.updateShouldCheckForUpdate(shouldAutoUpdate)),
-        updateAutoupdateMessage: (message) => dispatch(machineActions.updateAutoupdateMessage(message)),
-        updateIsDownloading: (isDownloading) => dispatch(machineActions.updateIsDownloading(isDownloading)),
         restartGuideTours: (pathname, history) => dispatch(projectActions.startProject(pathname, pathname, history, true)),
         updateMachineToolHead: (toolHead, series, headType) => dispatch(machineActions.updateMachineToolHead(toolHead, series, headType)),
         longTermBackupConfig: () => dispatch(settingsActions.longTermBackupConfig()),

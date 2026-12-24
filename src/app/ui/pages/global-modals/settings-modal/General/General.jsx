@@ -4,48 +4,15 @@ import React, { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import FacebookLoading from 'react-facebook-loading';
-// import { connect } from 'react-redux';
-// import settings from '../../../../config/settings';
 import i18n from '../../../../../lib/i18n';
 import Checkbox from '../../../../components/Checkbox';
-import { Button } from '../../../../components/Buttons';
 import SvgIcon from '../../../../components/SvgIcon';
 import Select from '../../../../components/Select';
-// import styles from './index.styl';
 import UniApi from '../../../../../lib/uni-api';
 import { actions as machineActions } from '../../../../../flux/machine';
 import SubMenuitemWrapper from './SubMenuItemWrapper';
 
 
-// const About = () => {
-//     return (
-//         <div className={styles['about-container']}>
-//             <img
-//                 src="/resources/images/snap-logo-square-256x256.png"
-//                 role="presentation"
-//                 alt="presentation"
-//                 className={styles['product-logo']}
-//             />
-//             <div className={styles['product-details']}>
-//                 <div className={styles['about-product-name']}>
-//                     {`Luban Next ${settings.version}`}
-//                 </div>
-//                 <div className={styles['about-product-description']}>
-//                     {i18n._('key-App/Settings/General-A web-based interface which is able to do 3D printing, laser engraving and CNC carving.')}
-//                     <Space width={8} />
-//                     <Anchor
-//                         className={styles['learn-more']}
-//                         href="https://snapmaker.com/support"
-//                         target="_blank"
-//                     >
-//                         {i18n._('key-App/Settings/General-Learn more')}
-//                         <i className="fa fa-arrow-circle-right" style={{ marginLeft: 5 }} />
-//                     </Anchor>
-//                 </div>
-//             </div>
-//         </div>
-//     );
-// };
 const languageOptions = [
     {
         value: 'de',
@@ -81,15 +48,11 @@ const languageOptions = [
 ];
 
 function General({ state: generalState, actions }) {
-    const isDownloading = useSelector(state => state?.machine?.isDownloading, shallowEqual);
-    const shouldCheckForUpdate = useSelector(state => state?.machine?.shouldCheckForUpdate, shallowEqual);
     const shouldAutoPreviewGcode = useSelector(state => state?.machine?.shouldAutoPreviewGcode, shallowEqual);
     const shouldHideConsole = useSelector(state => state?.machine?.shouldHideConsole, shallowEqual);
-    const autoupdateMessage = useSelector(state => state?.machine?.autoupdateMessage, shallowEqual);
     const promptDamageModel = useSelector(state => state?.machine?.promptDamageModel, shallowEqual);
     const enable3dpLivePreview = useSelector(state => state?.machine?.enable3dpLivePreview, shallowEqual);
     const dispatch = useDispatch();
-    const updateShouldCheckForUpdate = (shouldAutoUpdate) => dispatch(machineActions.updateShouldCheckForUpdate(shouldAutoUpdate));
     const updateShouldAutoPreviewGcode = (bool) => dispatch(machineActions.updateShouldAutoPreviewGcode(bool));
     const updateShouldHideConsole = (bool) => dispatch(machineActions.updateShouldHideConsole(bool));
     const updatePromptDamageModel = (bool) => dispatch(machineActions.updatePromptDamageModel(bool));
@@ -104,14 +67,6 @@ function General({ state: generalState, actions }) {
         },
         save: () => {
             actions.save();
-        }
-    };
-
-    const handleCheckForUpdate = () => {
-        if (isDownloading) {
-            UniApi.Update.downloadHasStarted();
-        } else {
-            UniApi.Update.checkForUpdate();
         }
     };
 
@@ -141,8 +96,6 @@ function General({ state: generalState, actions }) {
             />
         );
     }
-    // NOTHING a b
-
 
     return (
         <div>
@@ -164,36 +117,6 @@ function General({ state: generalState, actions }) {
                         onChange={handlers.changeLanguage}
                         options={languageOptions}
                     />
-                    <div className="margin-top-16">
-                        <div className="border-bottom-normal padding-bottom-4">
-                            <SvgIcon
-                                name="TitleSetting"
-                                type={['static']}
-                            />
-                            <span className="margin-left-4">{i18n._('key-App/Settings/General-Software Update')}</span>
-                        </div>
-                        <Button
-                            className={classNames(
-                                'margin-top-16'
-                            )}
-                            width="auto"
-                            onClick={handleCheckForUpdate}
-                        >
-                            {i18n._('key-App/Settings/General-Check for updates')}
-                        </Button>
-                        <div className="display-block margin-left-8 height-32">
-                            <Checkbox
-                                checked={shouldCheckForUpdate}
-                                onChange={(event) => { updateShouldCheckForUpdate(event.target.checked); }}
-                            />
-                            <span className="margin-left-4">
-                                {i18n._('key-App/Settings/General-Automatically check for updates')}
-                            </span>
-                        </div>
-                        <div className="margin-vertical-4">
-                            {autoupdateMessage}
-                        </div>
-                    </div>
                     <div className="margin-top-16">
                         <div className="border-bottom-normal padding-bottom-4">
                             <SvgIcon

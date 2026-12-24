@@ -1,6 +1,6 @@
 # 00C — Isoler l’identité de l’application et ses mises à jour
 
-**Statut** · todo
+**Statut** · active
 
 **Priorité** · P0
 

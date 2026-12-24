@@ -102,6 +102,9 @@ module.exports = {
         minimizer: [new TerserPlugin()],
     },
     plugins: [
+        new webpack.DefinePlugin({
+            'process.env.LUBAN_NG_REVISION': JSON.stringify(require('./build/revision')())
+        }),
         new webpack.ContextReplacementPlugin(
             /moment[/\\]locale$/,
             new RegExp(`^\\./(${without(languages, 'en').join('|')})$`)

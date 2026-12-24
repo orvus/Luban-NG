@@ -49,11 +49,8 @@ const _ = (value: string = '', options: TranslateOptions = {}): string => {
 };
 
 const clearCookies = () => {
-    window.document.cookie
-        .split(';')
-        .forEach((cookie) => {
-            document.cookie = `${cookie.replace(/(.+=)([\s\S]*)/ig, '$1').trim()};expires=Thu, 01 Jan 1970 00:00:00 GMT`;
-        });
+    window.localStorage.removeItem('luban-ng-lang');
+    document.cookie = 'luban-ng-lang=; Max-Age=0; Path=/';
 };
 
 export default {

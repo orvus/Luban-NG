@@ -1,19 +1,14 @@
-appId: com.snapmaker.luban
-productName: Luban Next
-executableName: Snapmaker-Luban
+appId: io.github.orvus.lubanng
+productName: Luban NG
+executableName: Luban-NG
 
 directories:
     buildResources: build
     output: output
     app: dist/Luban
 
-fileAssociations:
-    - name: Project files
-      role: Viewer
-      ext:
-        - snap3dp
-        - snapcnc
-        - snaplzr
+# Leave all existing project associations intact. Open files from within NG.
+fileAssociations: []
 
 #
 # global pack options
@@ -28,15 +23,13 @@ npmRebuild: false
 #
 # publish options
 #
-publish:
-    - provider: github
-      repo: https://github.com/Snapmaker/Luban
+publish: null
 
 #
 # platforms and targets
 #
 mac:
-    artifactName: Snapmaker-Luban-${version}-mac-${arch}.${ext}
+    artifactName: Luban-NG-${version}-mac-${arch}.${ext}
     category: public.app-category.productivity
     target:
         - dmg
@@ -63,22 +56,23 @@ dmg:
           y: 344
 
 win:
-    artifactName: Snapmaker-Luban-${version}-win-${arch}.${ext}
+    artifactName: Luban-NG-${version}-win-${arch}.${ext}
     target:
         - nsis
-    verifyUpdateCodeSignature: false
     icon: build/electron/snapmaker-luban.ico
 
 nsis:
     oneClick: false
-    perMachine: true
-    allowElevation: true
-    allowToChangeInstallationDirectory: true
+    perMachine: false
+    allowElevation: false
+    allowToChangeInstallationDirectory: false
+    shortcutName: Luban NG
+    deleteAppDataOnUninstall: false
 
 linux:
-    artifactName: Snapmaker-luban-${version}-linux-${arch}.${ext}
+    artifactName: Luban-NG-${version}-linux-${arch}.${ext}
     category: Utility
-    maintainer: parachute <ryan@snapmaker.com>
+    maintainer: Luban NG contributors <orvus@users.noreply.github.com>
     target:
         - deb
         - rpm
@@ -91,8 +85,8 @@ deb:
         - libasound2
 
 rpm:
-    # snapmaker-luban-X.Y.Z-linux.x86_64.rpm
-    artifactName: Snapmaker-luban-${version}-linux.${arch}.${ext}
+    # Luban-NG-X.Y.Z-linux.x86_64.rpm
+    artifactName: Luban-NG-${version}-linux.${arch}.${ext}
 
 #
 # Hooks

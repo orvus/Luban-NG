@@ -1,6 +1,5 @@
 import events from 'events';
 import FileSaver from 'file-saver';
-import i18next from 'i18next';
 import isElectron from 'is-electron';
 import { isNil } from 'lodash';
 import path from 'path';
@@ -61,102 +60,6 @@ const Event = {
     },
     once: (eventName, callback) => {
         menuEvent.once(eventName, callback);
-    }
-};
-
-function getAutoUpdateProviderOptions() {
-    // Use aliyun as zh users' auto update server
-    if (i18next.language === 'zh-CN') {
-        return {
-            provider: 'generic',
-            url: 'https://snapmaker.oss-cn-beijing.aliyuncs.com/snapmaker.com/download/luban',
-        };
-    }
-
-    // Use Github as default auto update server
-    return {
-        provider: 'github',
-        owner: 'Snapmaker',
-        repo: 'Luban',
-        // url: 'https://github.com/Snapmaker/Luban/releases/latest/download',
-    };
-}
-
-/**
- *  Update control in electron
- */
-const Update = {
-    checkForUpdate() {
-        if (!isElectron()) {
-            return;
-        }
-
-        const providerOptions = getAutoUpdateProviderOptions();
-        const { ipcRenderer } = window.require('electron');
-        ipcRenderer.send('checkForUpdate', providerOptions);
-    },
-    // TODO: useless
-    downloadUpdate(downloadInfo, oldVersion, shouldCheckForUpdate) {
-        if (isElectron()) {
-            const { ipcRenderer } = window.require('electron');
-            const { remote } = window.require('@electron/remote');
-            const { dialog } = remote;
-            const { releaseName, releaseNotes } = downloadInfo;
-            const dialogOpts = {
-                type: 'info',
-                buttons: [i18n._('key-App/Update-Later'), i18n._('key-App/Update-Update Now')],
-                defaultId: 1,
-                checkboxLabel: i18n._('key-App/Update-Automatically check for updates'),
-                checkboxChecked: shouldCheckForUpdate,
-                title: i18n._('key-App/Update-Update Snapmaker Luban'),
-                message: `Luban Next ${releaseName} ${i18n._('key-App/Update-Update')}. ${i18n._('key-App/Update-Current version')} : ${oldVersion}`,
-                textWidth: 600,
-                // detail: i18n._(`key-App/${span.innerText}`)
-                detail: `${releaseNotes}\nLearn more about release notes please checkout [https://github.com/JPaulMora/Luban-Next/releases]`
-            };
-            dialog.showMessageBox(remote.getCurrentWindow(), dialogOpts).then((returnValue) => {
-                if (returnValue.response === 1) {
-                    ipcRenderer.send('startingDownloadUpdate');
-                }
-                ipcRenderer.send('updateShouldCheckForUpdate', returnValue.checkboxChecked);
-            });
-        }
-    },
-    downloadHasStarted() {
-        if (isElectron()) {
-            const remote = window.require('@electron/remote');
-            const { dialog } = remote;
-
-            const dialogOpts = {
-                type: 'info',
-                title: i18n._('key-App/Update-Update Snapmaker Luban'),
-                buttons: [i18n._('key-App/Update-OK')],
-                detail: i18n._('key-App/Update-The latest version is currently being downloaded.')
-            };
-            dialog.showMessageBox(remote.getCurrentWindow(), dialogOpts);
-        }
-    },
-    isReplacingAppNow(downloadInfo) {
-        if (isElectron()) {
-            const { ipcRenderer } = window.require('electron');
-            const remote = window.require('@electron/remote');
-            const { dialog } = remote;
-            const { releaseName } = downloadInfo;
-
-            const dialogOpts = {
-                type: 'info',
-                buttons: [i18n._('key-App/Update-Later'), i18n._('key-App/Update-Install Now')],
-                defaultId: 1,
-                title: i18n._(`Luban Next ${releaseName} has been downloaded.`),
-                detail: i18n._('key-App/Update-A new version has been downloaded. Install now?')
-            };
-
-            dialog.showMessageBox(remote.getCurrentWindow(), dialogOpts).then((returnValue) => {
-                if (returnValue.response === 1) {
-                    ipcRenderer.send('replaceAppNow');
-                }
-            });
-        }
     }
 };
 
@@ -382,7 +285,7 @@ const Window = {
         if (isElectron()) {
             const { getCurrentWindow } = window.require('@electron/remote');
             this.window = getCurrentWindow();
-            this.initTitle = `Luban Next ${pkg.version}`;
+            this.initTitle = `Luban NG ${pkg.version}`;
         } else {
             this.window = {
                 setTitle(title) {
@@ -489,7 +392,6 @@ const APP = {
 
 export default {
     DownloadManager,
-    Update,
     Event,
     Menu,
     Dialog,
