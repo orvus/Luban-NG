@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "contracts": [
+    {
+      "id": "socle",
+      "tags": ["infra", "test", "docs"],
+      "checks": [
+        "Vérifier la cohérence des fiches, références et dépendances ainsi que les tests de l’automatisation.",
+        "Distinguer ce qui est déjà présent dans Luban Next, ce que le changement apporte et ce qui reste à vérifier.",
+        "Vérifier que les tests restent hors machine et indépendants de tout compte personnel."
+      ],
+      "evidence": [
+        "Révision de départ, environnement et commandes de vérification avec leurs résultats.",
+        "Cas de référence et explication des écarts ou des vérifications non exécutées."
+      ]
+    },
+    {
+      "id": "projet",
+      "tags": ["data", "import"],
+      "checks": [
+        "Comparer les dimensions physiques, unités, transformations et identifiants avant et après sauvegarde puis réouverture.",
+        "Tester un ancien projet et une entrée ambiguë ou endommagée sans écraser la source.",
+        "Vérifier que les opérations et les réglages gardent leurs références et que les résultats périmés sont invalidés."
+      ],
+      "evidence": [
+        "Entrée minimale avec valeur de référence et résultat mesuré après réouverture.",
+        "Test d’échec contrôlé et trace du diagnostic de conversion ou de migration."
+      ]
+    },
+    {
+      "id": "interface",
+      "tags": ["ui"],
+      "checks": [
+        "Vérifier le parcours nominal, une saisie invalide et l’annulation ou la sortie sans modification.",
+        "Contrôler la lisibilité en français, les unités, le clavier et le comportement dans une fenêtre réduite.",
+        "Vérifier qu’une mise à jour visuelle ou un raccourci hors contexte ne demande aucune action physique."
+      ],
+      "evidence": [
+        "Étapes reproductibles et résultat attendu pour chaque état concerné.",
+        "Capture ou test d’interface ciblé montrant le changement et son comportement en erreur."
+      ]
+    },
+    {
+      "id": "machine",
+      "tags": ["machine"],
+      "checks": [
+        "Distinguer tête déclarée, tête identifiée, accessoires inconnus et capacités confirmées pour le firmware et le canal.",
+        "Simuler une déconnexion, une réponse périmée et un changement de tête avec un transport factice.",
+        "Vérifier l’invalidation des confirmations et l’absence de reprise ou de commande physique automatique."
+      ],
+      "evidence": [
+        "Matrice des profils et canaux couverts avec les limites connues.",
+        "Trace anonymisée des événements simulés et des actions attendues ou interdites."
+      ]
+    },
+    {
+      "id": "gcode",
+      "tags": ["gcode"],
+      "checks": [
+        "Relire chaque fichier final avec un état indépendant et comparer ordre, repères, extrêmes, durées connues et états de l’outil.",
+        "Couvrir les liaisons, les extrêmes intermédiaires des arcs et une instruction dont l’effet ne peut être déterminé.",
+        "Modifier une entrée du rapport ou le contenu à nom constant et vérifier que le résultat antérieur ne couvre plus le fichier."
+      ],
+      "evidence": [
+        "Comparaison des événements interprétés avec les tolérances, unités et lignes concernées.",
+        "Rapport du cas nominal et d’un refus ou d’une couverture incomplète."
+      ]
+    },
+    {
+      "id": "cnc",
+      "tags": ["cnc"],
+      "checks": [
+        "Distinguer rayon effectif, surépaisseur, profondeur, hauteur des attaches et longueur utile de l’outil.",
+        "Vérifier la continuité du brut entre opérations et les dégagements de la fraise, de la pince et du porte-outil face au bridage.",
+        "Pour le mode multifraise, vérifier l’ordre des fichiers, le recalage explicite et l’absence de changement automatique."
+      ],
+      "evidence": [
+        "Profil de fraise fictif, géométrie témoin et mesures du brut avant et après les opérations concernées.",
+        "Cas limite documenté avec localisation de l’écart, du défaut de dégagement ou du changement de référence."
+      ]
+    },
+    {
+      "id": "laser",
+      "tags": ["laser"],
+      "checks": [
+        "Contrôler le lien entre géométrie, opérations, passes et largeur de coupe sans double compensation.",
+        "Vérifier l’état d’émission interprété pendant les gravures, liaisons, arrêts et fins de fichier lorsque ces mouvements sont concernés.",
+        "Distinguer une estimation d’exposition, une calibration enregistrée et une mesure opérateur."
+      ],
+      "evidence": [
+        "Cas laser 10 W hors ligne avec géométrie attendue et paramètres du profil utilisés.",
+        "Comptage des passages, écart d’étalonnage ou diagnostic d’état inconnu selon le changement."
+      ]
+    },
+    {
+      "id": "rotatif",
+      "tags": ["rotary"],
+      "checks": [
+        "Comparer le développé et les angles B cumulés pour un raccord, un changement de sens et plusieurs tours.",
+        "Contrôler les dégagements durant les mouvements combinés avec mandrin, mors, contre-pointe et corps de tête.",
+        "Vérifier le traitement d’une origine B perdue ou d’une convention d’avance mixte inconnue."
+      ],
+      "evidence": [
+        "Dimensions du brut témoin, origine, sens et tableau des angles ou positions de référence.",
+        "Résultat d’un cas de rotation intermédiaire et preuve de l’invalidation après perte de repère."
+      ]
+    },
+    {
+      "id": "hybride",
+      "tags": ["hybrid"],
+      "checks": [
+        "Contrôler le repère XY commun et les références verticales distinctes de chaque tête.",
+        "Vérifier chaque étape avec son profil et sa transformation appliquée une seule fois.",
+        "Simuler une fixation modifiée ou un point témoin hors tolérance et vérifier que la reprise reste manuelle."
+      ],
+      "evidence": [
+        "Ordre des opérations, repères associés et extrait du manifeste si la fiche concerne l’export.",
+        "Mesure synthétique sur un point indépendant et résultat après modification du montage."
+      ]
+    },
+    {
+      "id": "performance",
+      "tags": ["perf"],
+      "checks": [
+        "Comparer la même entrée sur le même environnement avant et après modification avec un protocole répétable.",
+        "Mesurer la durée, la mémoire ou la réactivité selon le défaut et contrôler les délais d’annulation.",
+        "Comparer les résultats fonctionnels et les diagnostics pour exclure un gain obtenu en réduisant silencieusement la précision."
+      ],
+      "evidence": [
+        "Dimensions de la charge, plateforme, répétitions, mesures avant et après et seuil motivé.",
+        "Comparaison fonctionnelle et résultat après annulation ou dépassement du budget."
+      ]
+    }
+  ]
+}

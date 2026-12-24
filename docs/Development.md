@@ -1,64 +1,50 @@
-# Development
+# Développer Luban NG
 
-If you want to contribute to Luban Next, you will need to have `Node.js` development environment.
+## Établir la référence
 
-Or you can follow the instructions below to set up the development environment for specific platform:
+Le [catalogue](tasks/README.md) et ses outils fonctionnent sous Linux et WSL avec Bash, Git et Python 3.11+. Pour l’application, la chaîne Windows héritée de Luban Next emploie Node 20, npm 9, Python 3.12, Git Bash et les outils de compilation natifs. C’est le point de départ à reproduire dans la fiche 00A. Les modules natifs sont spécifiques au système. Conserver un clone Windows et un clone WSL si les deux sont utilisés.
 
-- macOS: Node.js 16 or newer. Apple Silicon packages with `npm run build:mac-arm64`. Native modules rebuild through `build/electron-rebuild.sh`, which uses a local Python virtualenv so node-gyp can run on Python 3.12+.
-- Linux (Ubuntu/Debian/CentOS): [Linux Environment](Environment-Linux.md)
-- Windows: [Windows Environment](Environment-Windows.md)
+Dans un répertoire de travail neuf et isolé, sans connexion à une machine, préparer la copie de confiance. La redirection HTTPS des trois sous-modules s’applique uniquement à cette commande.
 
-
-### Install dependencies and start dev server
-
-- Clone this repository and initialize submodules. **Note: As we use submodules to manage large resources, it's always recommended to use [SSH](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) to manage your repository.**
-
-    ```Bash
-    > git clone git@github.com:JPaulMora/Luban-Next.git
-    > cd Luban-Next
-    > git submodule update --init
-    ```
-
-- Use `npm` to install package dependencies:
-
-    ```Bash
-    > npm install
-    ```
-
-- Start dev server locally:
-
-    ```Bash
-    > npm run dev
-    ```
-
-### Build installer locally
-
-```Bash
-> npm run build && npm run build:mac-arm64 (Apple Silicon)
-> npm run build && npm run build:mac-x64 (Intel Mac)
-> npm run build && npm run build:win-x64 (for Windows)
+```bash
+git clone https://github.com/orvus/Luban-NG.git
+cd Luban-NG
+git switch -c feat/00a-environnement
+git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --recursive
+git submodule status --recursive
+bash scripts/verify.sh core
 ```
+
+Examiner les scripts avant installation. L’installation utilise le réseau, reconstruit les modules natifs et peut nettoyer les dossiers générés `dist` et `output`. Conserver les données de travail ailleurs. Inspecter une éventuelle modification de `package-lock.json` avant tout commit.
+
+```bash
+npm install
+bash scripts/verify.sh prerequisites
+bash scripts/verify.sh full
+npm run dev
+```
+
+La commande de développement lance le serveur et l’interface Electron. Utiliser un profil temporaire, des transports simulés et des ports locaux libres. Ne pas connecter de matériel durant les tests des agents. Voir les indications amont pour [Windows](Environment-Windows.md) et [Linux](Environment-Linux.md).
+
+## Construction
+
+Dans une copie préparée pour le système cible, `npm run build` compile le logiciel. Sous Windows x64, poursuivre avec `npm run build:win-x64` pour produire le paquet dans `output/`. Les scripts lancés depuis Git Bash nécessitent le compilateur Windows. Relever le commit, les versions et les éventuels écarts. La construction de l’application ne fait pas partie du mode `core`.
+
+Ne pas utiliser les workflows de publication hérités pour les essais. Certains chemins de mise à jour et de publication pointent encore vers l’amont. Les tâches 00C et 00D couvrent leur adaptation et les tests de coexistence.
+
+## Comparer avec l’amont
+
+Un clone neuf peut suivre les deux sources en lecture. Vérifier les noms existants avec `git remote -v` avant de les ajouter.
+
+```bash
+git remote add upstream https://github.com/JPaulMora/Luban-Next.git
+git remote add snapmaker https://github.com/Snapmaker/Luban.git
+git fetch upstream main
+git log --oneline HEAD..upstream/main
+```
+
+Examiner les différences par correctif, noter les auteurs et comparer les sorties sur le même projet. Aucune fusion n’est automatique.
 
 ### Dependency upgrades
 
 Open items are tracked in [upgrades.md](upgrades.md).
-
-### Additional Notes
-
-- For developers in China, you can use taobao mirror to install npm packages.
-
-    ```Bash
-    > npm config set registry https://registry.npm.taobao.org/
-    > ELECTRON_MIRROR="https://npm.taobao.org/mirrors/electron/" npm install
-    ```
-
-### FAQ
-
-- **Q:** Encounter a `RequestError` when installing electron?
-
-  **A:** Check your system proxy and try `rm -rf node_modules/electron && npm install` again.
-
-- **Q:** Develop in Firefox encounters an blank screen?
-
-  **A:** There is a compatible problem of `getScreenCTM()` in using SVG in Firefox, switch to Chrome.
-

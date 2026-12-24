@@ -20,3 +20,9 @@ npm-debug.log*
 .vscode/
 *.swp
 .DS_store
+
+# Luban NG · résultats locaux et caches de test
+/.agentflow/
+__pycache__/
+*.py[cod]
+/.venv/
