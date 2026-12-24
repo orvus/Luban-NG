@@ -15,11 +15,11 @@ Ces versions décrivent la référence historique de compilation. Pour tout essa
 
 ## Préparer chaque clone
 
-Choisir la même révision de Luban NG dans les deux copies. Depuis la racine, relever le commit et initialiser les trois sous-modules à leurs révisions enregistrées. La redirection HTTPS ne s’applique qu’à cette commande.
+Choisir la même révision de Luban NG dans les deux copies. Depuis la racine, relever le commit et initialiser les trois sous-modules à leurs révisions enregistrées. Les options Git ne s’appliquent qu’à cette commande. La conservation des fins de ligne LF doit être définie dès la première extraction des sous-modules, qui ont leurs propres attributs. Une conversion automatique en CRLF sous Windows ferait échouer ESLint sur les sources amont. Utiliser un clone propre pour reproduire ce contrôle sans écraser un travail local.
 
 ```bash
 git rev-parse HEAD
-git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --recursive
+git -c core.autocrlf=false -c url.https://github.com/.insteadOf=git@github.com: submodule update --init --recursive
 git submodule status --recursive
 python3 -B scripts/doctor.py
 ```

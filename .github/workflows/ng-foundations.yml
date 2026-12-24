@@ -23,6 +23,9 @@ jobs:
       PYTHONUTF8: '1'
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
+      # Submodules have independent attributes. Preserve their LF endings too.
+      - name: Conserver les fins de ligne originales sur le runner jetable
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           submodules: recursive
