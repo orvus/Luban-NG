@@ -1,0 +1,26 @@
+name: Luban NG - Fiches et routines
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ng-core-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Vérifier les fiches et tester les routines hors machine
+        run: bash scripts/verify.sh core
+      - name: Préparer la file sans lancer de modèle
+        run: python3 tools/agentflow.py --queue 00A 00B --dry-run
