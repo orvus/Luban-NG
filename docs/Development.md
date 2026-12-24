@@ -34,10 +34,23 @@ Avant l’installation, l’absence du binaire Electron et de la sortie de compi
 
 ### Installer et compiler
 
-Examiner les scripts avant installation. `npm install` accède au réseau, synchronise les manifestes, reconstruit les modules natifs et peut effacer les sorties de construction. Conserver les données de travail ailleurs. Arrêter la séquence à la première erreur et conserver son message.
+Avec Python 3.12, préparer `setuptools` **avant** la première compilation de `font-scanner` par npm. Le script de reconstruction Electron intervient plus tard. Depuis Git Bash ou Bash, dans le clone propre, préparer un environnement isolé pour les deux étapes. Si seule la commande `python` est disponible, la substituer à `python3`.
 
 ```bash
-npm install
+python3 -m venv build/.gyp-python
+if [ -f build/.gyp-python/Scripts/python.exe ]; then
+    export npm_config_python="$(cygpath -w "$PWD/build/.gyp-python/Scripts/python.exe")"
+    build/.gyp-python/Scripts/python.exe -m pip install 'setuptools<81'
+else
+    export npm_config_python="$PWD/build/.gyp-python/bin/python"
+    "$npm_config_python" -m pip install 'setuptools<81'
+fi
+```
+
+Examiner les scripts avant installation. `npm ci` accède au réseau, synchronise les manifestes, reconstruit les modules natifs et peut effacer les sorties de construction. Conserver les données de travail ailleurs. Arrêter la séquence à la première erreur et conserver son message.
+
+```bash
+npm ci --no-fund --no-audit
 npm run build:platform
 python3 -B scripts/doctor.py
 bash scripts/verify.sh prerequisites
@@ -67,27 +80,27 @@ Pour une recette manuelle, utiliser une session isolée sans accès aux ports ph
 ```bash
 node -p "JSON.stringify(require('./package.json').config)"
 npm run build-dev
-npm run serve -- --host 127.0.0.1
+NODE_OPTIONS=--dns-result-order=ipv4first npm run serve -- --host 127.0.0.1
 ```
 
-Ouvrir un deuxième terminal à la même racine et attendre la fin de la première compilation des tâches de fond.
+Ouvrir un deuxième terminal à la même racine et compiler les tâches de fond. Attendre la fin de cette compilation et celle de l’interface dans le premier terminal. La préférence IPv4 du serveur de développement permet au proxy local de retrouver le serveur Electron lié à `127.0.0.1`.
 
 ```bash
-npm run watch:server-worker
+./node_modules/.bin/webpack --config webpack.config.server.worker.development.js --no-watch
 ```
 
-Dans un troisième terminal à cette racine, lancer directement le binaire local.
+Dans le deuxième terminal, lancer directement le binaire local.
 
 ```bash
 ./node_modules/.bin/electron scripts/doctor.preview.cjs
 ```
 
-Le lanceur s’applique au serveur de développement chargé dans ce processus. Il prépare un nouveau répertoire temporaire, affiche son chemin, substitue `SerialPortMock` à la classe de port série et simule une liste vide pour la découverte réseau. Ces substitutions ne constituent pas une isolation réseau générale. Le lancement ordinaire `npm run dev` n’active pas cette recette.
+Le lanceur s’applique au serveur de développement chargé dans ce processus. Il prépare un nouveau répertoire temporaire, affiche son chemin, substitue `SerialPortMock` à la classe de port série et simule une liste vide pour la découverte réseau. Il remplace aussi le canal SACP UDP et neutralise les téléchargements initiaux de police et de cartes caméra. Ces substitutions ne constituent pas une isolation réseau générale. Le lancement ordinaire `npm run dev` n’active pas cette recette.
 
 1. Vérifier la présence du message annonçant `LUBAN-NG-MOCK`. Ne pas demander de connexion ni de transfert.
 2. Sélectionner la famille A350 puis ouvrir un projet CNC 200 W à plat. Vérifier le canevas et le panneau des opérations. Fermer sans envoyer de fichier.
 3. Ouvrir un projet laser 10 W et vérifier les mêmes éléments. Conserver une capture de chaque écran avec le système et la révision.
-4. Quitter, relancer la troisième commande et vérifier que le chemin du profil change. Arrêter les deux autres processus avec Ctrl+C. Supprimer uniquement les profils d’essai identifiés après fermeture.
+4. Quitter, relancer le binaire et vérifier que le chemin du profil change. Arrêter le serveur d’interface avec Ctrl+C. Supprimer uniquement les profils d’essai identifiés après fermeture.
 
 Consigner séparément pour Windows, WSL et Linux les sorties du diagnostic, le résultat de compilation et les deux écrans réellement ouverts. Les tests utilisent des doubles dans un dossier contenant des espaces. Ils ne valident pas une installation native ou une fenêtre Electron sur un autre système.
 

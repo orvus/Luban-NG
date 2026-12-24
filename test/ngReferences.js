@@ -76,8 +76,14 @@ async function vectorPaths(project) {
         points.forEach(point => motion.move1XY(...point, speeds.workSpeed));
         motion.spindleOff();
         return {
-            data: motion.commands, boundingBox: motion.boundingBox, estimatedTime: motion.estimatedTime,
-            positionX, positionY, rotationB, diameter, isRotate
+            data: motion.commands,
+            boundingBox: motion.boundingBox,
+            estimatedTime: motion.estimatedTime,
+            positionX,
+            positionY,
+            rotationB,
+            diameter,
+            isRotate
         };
     });
 }
@@ -94,7 +100,9 @@ async function reliefPaths(project) {
             materials: { isRotate: diameter > 0, diameter },
             toolParams: { toolAngle: 180, toolDiameter: 1, toolShaftDiameter: 1 },
             gcodeConfig: { ...speeds, targetDepth, stepOver, stepDown: 1, safetyHeight: 2, stopHeight: 3 },
-            headType: 'cnc', mode: 'greyscale', taskAsyncFor: asyncFor
+            headType: 'cnc',
+            mode: 'greyscale',
+            taskAsyncFor: asyncFor
         });
         // The local relief generator replaces grey levels with depths in place.
         return generator.parseImageToToolPathObj(pixelsByColumn.map(column => column.slice()));
@@ -116,13 +124,17 @@ async function exportProject(project) {
             data.data.unshift({ C: `;operation: ${project.operations[i]}` });
             fs.writeFileSync(path.join(tmp, file), JSON.stringify(data));
             return {
-                headType: project.headType, baseName: project.name, toolPathFiles: [file],
+                headType: project.headType,
+                baseName: project.name,
+                toolPathFiles: [file],
                 gcodeConfig: { ...speeds, fixedPowerEnabled: laser, fixedPower: 10 },
                 thumbnail: ''
             };
         });
         const result = await generate({
-            toolPaths, size: { x: 40, y: 20 }, origin: 'bottom-left',
+            toolPaths,
+            size: { x: 40, y: 20 },
+            origin: 'bottom-left',
             series: SnapmakerA350Machine.identifier,
             toolHead: (laser ? highPower10WLaserToolHead : highPower200WCNCToolHead).identifier
         });
@@ -163,8 +175,6 @@ function inspect(text, project) {
                 operations.push(args);
                 cuts.push([]);
                 absolute = false;
-            } else if (cmd.startsWith(';')) {
-                return;
             } else if (cmd === 'G90') {
                 absolute = true;
             } else if (cmd === 'M3') {
@@ -195,7 +205,7 @@ function inspect(text, project) {
                     if (cnc) point.push(coordinates.Z);
                     cuts[cuts.length - 1].push(point);
                 }
-            } else {
+            } else if (!cmd.startsWith(';')) {
                 throw new Error(`UNSUPPORTED | ${cmd}`);
             }
         }

@@ -31,8 +31,10 @@ class DoctorTests(unittest.TestCase):
         (self.root / "package.json").write_text('{"devDependencies":{"electron":"15.5.7"}}')
 
     def git(self, root, *args, data=""):
-        return subprocess.check_output(["git", *args], cwd=root, env=self.env, text=True,
-                                       input=data).strip()
+        # --index-info consumes LF records. Windows text mode adds a CR to
+        # each gitlink path, which Git for Windows then ignores.
+        return subprocess.check_output(["git", *args], cwd=root, env=self.env,
+                                       input=data.encode("utf-8")).decode("utf-8").strip()
 
     def test_gitlinks_present_missing_and_different_from_head(self):
         self.git(self.root, "init", "-q")
@@ -90,6 +92,14 @@ class DoctorTests(unittest.TestCase):
         with patch.object(doctor, "run", return_value=(True, "v24.0.1")):
             self.assertEqual(doctor.version(self.root, "node", ["node"], 20, 16)["status"], "warning")
 
+    def test_fontconfig_header_without_library(self):
+        definitions = "#define FC_MAJOR 2\n#define FC_MINOR 15\n#define FC_REVISION 0"
+        with patch.object(doctor, "run", side_effect=[(True, definitions), (True, "libfontconfig.so")]):
+            result = doctor.fontconfig(self.root, "c++")
+        self.assertEqual(result["status"], "missing")
+        self.assertIn("2.15.0", result["detail"])
+        self.assertIn("libfontconfig.so", result["detail"])
+
     def test_missing_or_unreadable_files_do_not_hide_first_failure(self):
         (self.root / "package.json").write_text("{")
         with patch.object(doctor, "tools", return_value=[doctor.check("C++", "missing", "absent")]):
@@ -125,11 +135,13 @@ module.exports = { SerialPort: RealPort, SerialPortMock: Mock };
     @unittest.skipUnless(shutil.which("node"), "Test JavaScript facultatif sans Node")
     def test_probe_classifies_abi_and_missing_builds_separately(self):
         self.serial_double()
-        self.stub("node_modules/font-scanner/index.js", "throw Error('NODE_MODULE_VERSION 108 vs 98')")
+        self.stub("node_modules/font-scanner/index.js", "throw Error('There is no built binary for font-manager')")
+        self.stub("node_modules/font-scanner/build/Release/fontmanager.node", "")
         self.stub("node_modules/@snapmaker/luban-platform/index.js", "exports.WorkflowStatus = {};")
         data = json.loads(self.node("""
 Object.defineProperty(process.versions, 'electron', { value: '15.5.7' });
 process.env.ELECTRON_RUN_AS_NODE = '1';
+require.extensions['.node'] = () => { throw Error('NODE_MODULE_VERSION 108 vs 98'); };
 require('./scripts/doctor.cjs').probe().then(result => console.log(JSON.stringify(result)));
 """))
         self.assertEqual({r["name"]: r["status"] for r in data["checks"]},

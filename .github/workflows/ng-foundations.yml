@@ -36,6 +36,7 @@ jobs:
       - name: Préparer Git Bash et npm
         run: |
           echo "$(cygpath -w /usr/bin)" >> "$GITHUB_PATH"
+          python -m pip install "setuptools<81"
           npm install --global npm@9.9.4 --no-fund --no-audit
           git submodule status --recursive
       - name: Installer les versions verrouillées et reconstruire les modules natifs
@@ -57,10 +58,21 @@ jobs:
       - name: Vérifier le code et les styles
         if: '!cancelled() && steps.install.outcome == ''success'''
         run: npm run lint
-      - name: Compiler l’application sans créer ni publier d’installateur
+      - name: Compiler l’application
         if: '!cancelled() && steps.install.outcome == ''success'''
+        id: compile
         run: |
           npm run build
           test -s dist/Luban/src/main.js
           test -s dist/Luban/src/electron-app/ngProfile.js
           test -s dist/Luban/src/app/index.html
+      - name: Préparer un installateur local éphémère sans publication
+        if: success() && steps.compile.outcome == 'success'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run build:win-x64
+      - name: Installer et désinstaller avec des profils témoins sur le runner jetable
+        shell: pwsh
+        env:
+          NG_RUNNER: ${{ runner.environment }}
+        run: ./scripts/check-coexistence.ps1

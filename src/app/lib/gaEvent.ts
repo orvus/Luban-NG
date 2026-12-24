@@ -25,7 +25,9 @@ export const logLubanQuit: () => void = disabled;
 export const logErrorToGA: (errorInfo: unknown) => void = disabled;
 export const logModuleVisit: (headType: THeadType, isRotate?: boolean) => void = disabled;
 export const logToolBarOperation: (headType: THeadType, toolName: ToolName) => void = disabled;
-export const logTransformOperation: <Key extends keyof Transformation>(headType: THeadType, transformMode: Key, triggerType: Transformation[Key]) => void = disabled;
+export const logTransformOperation: <Key extends keyof Transformation>(
+    headType: THeadType, transformMode: Key, triggerType: Transformation[Key]
+) => void = disabled;
 export const logObjectListOperation: (headType: THeadType, type: 'pack' | 'expand', objectCount?: number) => void = disabled;
 export const logModelViewOperation: (headType: THeadType, type: 'isometric' | 'front' | 'top' | 'left' | 'right' | 'fit_view_in') => void = disabled;
 export const logPritingSlice: (headType: THeadType, profileStatus: {
