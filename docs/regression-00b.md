@@ -54,7 +54,7 @@ Référence logicielle de Luban NG au commit `7e24226`, issue de Luban Next 4.17
 | Corpus 00B seul ajouté à une archive temporaire du code initial | 60 assertions réussies sur 60. |
 | Corpus 00B et tests Gerber et Marlin corrigés | Deux exécutions réussies de 97 assertions chacune. Les deux journaux TAP sont identiques octet par octet. |
 
-La première exécution de `npm test` intégrée au contrôle complet après correction des tests Gerber et Marlin a découvert les sept scénarios 00B. Les 653 assertions de cette exécution de la suite ont réussi. Ce décompte inclut les autres tests présents à ce stade de la branche.
+La première exécution de `npm test` intégrée au contrôle complet après correction des tests Gerber et Marlin a découvert les sept scénarios 00B. Les 653 assertions de cette exécution de la suite ont réussi. Ce décompte inclut les autres tests présents à ce stade de la branche. Sur la révision `9dcd131`, les 700 assertions passent, dont 12 sur la relecture des définitions d’impression et 35 dans les tests de l’identité NG.
 
 ## Registre des écarts
 

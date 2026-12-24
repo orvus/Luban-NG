@@ -1,6 +1,6 @@
 # 00A — Reproduire l’environnement de développement sur Windows et WSL
 
-**Statut** · active
+**Statut** · review
 
 **Priorité** · P0
 
@@ -21,7 +21,7 @@ Permettre à un contributeur de lancer l’éditeur hors connexion machine depui
 ## Critères d’acceptation
 
 - [ ] Une procédure documentée permet de démarrer l’éditeur jusqu’aux espaces CNC et laser sur Windows avec un profil vierge.
-- [ ] Le diagnostic identifie précisément les prérequis manquants sans modifier le système. Les résultats WSL et Windows sont distingués.
+- [x] Le diagnostic identifie précisément les prérequis manquants sans modifier le système. Les résultats WSL et Windows sont distingués.
 
 ## Tests et recette
 
@@ -31,6 +31,12 @@ Permettre à un contributeur de lancer l’éditeur hors connexion machine depui
 ## Point de vigilance
 
 Les binaires natifs et les répertoires de sortie ne doivent pas être partagés entre Windows et WSL. Documenter les contrôles qui restent à faire sur un autre système.
+
+## Vérification de la branche
+
+[Recette et limites du lot 00A–00C](../validation-00abc.md)
+
+Les compilations Windows et Linux sont validées. Restent le parcours graphique complet sur Windows avec un profil vierge et la reproduction dans un clone WSL indépendant. Les captures Linux ne valident pas ces deux cas.
 
 ## Points d’entrée
 
