@@ -44,6 +44,19 @@ replaceServerModule('./server/lib/downloadManager', {
     } },
 });
 
+// The Home screen requests Snapmaker news even with no machine selected.
+// Return the normal empty state and keep Chromium on loopback in this preview.
+const offline = (req, res) => res.status(503).send({});
+replaceServerModule('./server/services/api/api-online-resources-service', {
+    getInformationFlowData: (req, res) => res.status(200).send({}),
+    getCaseList: offline,
+    getSvgShapeList: offline,
+    getSvgShapeLabelList: offline,
+    getUserInfoData: offline,
+});
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1');
+
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'luban-ng-preview-'));
 app.setPath('appData', profile);
 app.setPath('userData', profile);

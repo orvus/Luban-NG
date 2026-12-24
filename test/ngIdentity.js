@@ -76,6 +76,19 @@ test('00C / starting normally, cancelling and confirming use distinct profiles',
     t.end();
 });
 
+test('00C / the legacy HTTP route does not query the upstream version service', (t) => {
+    const { code } = transformFileSync(path.join(root, 'src/server/services/api/api-version.js'), {
+        babelrc: false, configFile: false, plugins: ['@babel/plugin-transform-modules-commonjs']
+    });
+    const endpoints = {};
+    vm.runInNewContext(code, { exports: endpoints });
+    endpoints.getLatestVersion({}, {
+        status(value) { t.equal(value, 410); return this; },
+        send(body) { t.equal(body.code, 'NG_UPDATES_DISABLED'); }
+    });
+    t.end();
+});
+
 // Boot the real main module with local, allowlisted imports and a fake server.
 // No renderer, network, OS installer or machine transport is launched.
 test('00C / upstream update, download and offline events have no receiver', async (t) => {
@@ -99,7 +112,8 @@ test('00C / upstream update, download and offline events have no receiver', asyn
         });
         class Window extends EventEmitter {
             constructor() { super(); this.webContents = contents; }
-            async loadURL() {}
+            async loadFile(file) { t.equal(path.basename(file), 'loading.html', 'local startup page'); }
+            async loadURL(url) { t.equal(url, 'http://127.0.0.1:31415', 'renderer follows the local server'); }
             setBackgroundColor() {}
             setTitle() {}
             show() {}
@@ -143,6 +157,7 @@ test('00C / upstream update, download and offline events have no receiver', asyn
         });
         await boot();
         server.emit('message', { type: 'serverData', address: '127.0.0.1', port: 31415 });
+        await Promise.resolve();
         t.ok(ipcMain.listenerCount('open-saved-path'), 'server started and file dialogs remain registered');
         t.notOk(ipcMain.emit('checkForUpdate', {}, { provider: 'github', owner: 'Snapmaker', repo: 'Luban' }));
         t.notOk(updater.emit('update-available', { version: '99.0.0' }));

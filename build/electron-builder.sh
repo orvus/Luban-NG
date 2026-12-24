@@ -1,8 +1,8 @@
 #!/bin/bash
-set -x
+set -eo pipefail
 
 __dirname="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-electron_version="$(electron --version 2>/dev/null || true)"
+electron_version="$(electron --version 2>/dev/null | tr -d '\r' || true)"
 if [[ -z "$electron_version" ]]; then
     electron_version="v$(node -p "require('electron/package.json').version")"
 fi
@@ -37,7 +37,11 @@ echo "Rebuild native modules using electron ${electron_version}"
 npm run electron-rebuild -- --version=${electron_version:1} --module-dir=dist/Luban --which-module=font-scanner,serialport
 
 # Point any leftover node-gyp at the same venv electron-rebuild.sh uses.
-export PYTHON="$__dirname/.gyp-python/bin/python"
+if [[ -x "$__dirname/.gyp-python/Scripts/python.exe" ]]; then
+    export PYTHON="$(cygpath -w "$__dirname/.gyp-python/Scripts/python.exe")"
+else
+    export PYTHON="$__dirname/.gyp-python/bin/python"
+fi
 export npm_config_python="$PYTHON"
 
 cross-env USE_HARD_LINKS=false npm run electron-builder -- "$@"

@@ -373,7 +373,7 @@ const showMainWindow = async () => {
             });
         }
         // window.webContents.openDevTools();
-        window.loadURL(path.resolve(__dirname, 'app', 'loading.html'))
+        window.loadFile(path.resolve(__dirname, 'app', 'loading.html'))
             .then(() => window.setTitle(`${APP_NAME} ${pkg.version}`))
             .catch(err => {
                 console.log('err', err.message);

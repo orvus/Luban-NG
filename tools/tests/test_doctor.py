@@ -152,7 +152,7 @@ require('./scripts/doctor.cjs').probe().then(result => console.log(JSON.stringif
     def test_development_launcher_isolates_profile_serial_and_network(self):
         self.serial_double()
         self.stub("node_modules/electron/index.js", """
-exports.app = { paths: {}, setPath(name, value) { this.paths[name] = value; } };
+exports.app = { paths: {}, commandLine: { appendSwitch() {} }, setPath(name, value) { this.paths[name] = value; } };
 """)
         self.stub("output/src/server/services/machine/network-discover/NetworkedMachineFinder.js",
                   "throw new Error('Découverte réseau interdite');")
@@ -160,6 +160,8 @@ exports.app = { paths: {}, setPath(name, value) { this.paths[name] = value; } };
                   "throw new Error('Écoute UDP interdite');")
         self.stub("output/src/server/lib/downloadManager.js",
                   "throw new Error('Téléchargement interdit');")
+        self.stub("output/src/server/services/api/api-online-resources-service.js",
+                  "throw new Error('Requête externe interdite');")
         self.stub("output/src/main.js", """
 const { app } = require('electron');
 const { SerialPort } = require('serialport');
@@ -167,6 +169,12 @@ const finder = require('./server/services/machine/network-discover/NetworkedMach
 const { sacpUdpChannel } = require('./server/services/machine/channels/SacpUdpChannel');
 const downloads = require('./server/lib/downloadManager').default;
 downloads.downloadIfNotExist('factice');
+const feeds = require('./server/services/api/api-online-resources-service');
+const response = { status(code) { this.code = code; return this; }, send(value) { this.data = value; } };
+feeds.getInformationFlowData({}, response);
+if (response.code !== 200 || Object.keys(response.data).length) throw Error('Flux externe non isolé');
+feeds.getUserInfoData({}, response);
+if (response.code !== 503) throw Error('Compte en ligne non isolé');
 if (!sacpUdpChannel) throw new Error('Le canal simulé est absent');
 Promise.all([SerialPort.list(), finder.list()]).then(([ports, network]) => {
     new SerialPort({path: ports[0].path});

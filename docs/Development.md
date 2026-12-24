@@ -95,7 +95,7 @@ Dans le deuxième terminal, lancer directement le binaire local.
 ./node_modules/.bin/electron scripts/doctor.preview.cjs
 ```
 
-Le lanceur s’applique au serveur de développement chargé dans ce processus. Il prépare un nouveau répertoire temporaire, affiche son chemin, substitue `SerialPortMock` à la classe de port série et simule une liste vide pour la découverte réseau. Il remplace aussi le canal SACP UDP et neutralise les téléchargements initiaux de police et de cartes caméra. Ces substitutions ne constituent pas une isolation réseau générale. Le lancement ordinaire `npm run dev` n’active pas cette recette.
+Le lanceur s’applique au serveur de développement chargé dans ce processus. Il prépare un nouveau répertoire temporaire, affiche son chemin, substitue `SerialPortMock` à la classe de port série et simule une liste vide pour la découverte réseau. Il remplace aussi le canal SACP UDP et neutralise les téléchargements initiaux de police et de cartes caméra, ainsi que le flux d’actualités de l’accueil. Les résolutions de noms externes de Chromium sont désactivées dans cette recette. Ces substitutions ne constituent pas une isolation réseau générale. Le lancement ordinaire `npm run dev` n’active pas cette recette.
 
 1. Vérifier la présence du message annonçant `LUBAN-NG-MOCK`. Ne pas demander de connexion ni de transfert.
 2. Sélectionner la famille A350 puis ouvrir un projet CNC 200 W à plat. Vérifier le canevas et le panneau des opérations. Fermer sans envoyer de fichier.

@@ -64,13 +64,18 @@ jobs:
         run: |
           npm run build
           test -s dist/Luban/src/main.js
+          test -s dist/Luban/src/server-cli.js
+          test -s dist/Luban/src/server/index.js
+          test -s dist/Luban/src/server/Pool.worker.js
           test -s dist/Luban/src/electron-app/ngProfile.js
           test -s dist/Luban/src/app/index.html
       - name: Préparer un installateur local éphémère sans publication
         if: success() && steps.compile.outcome == 'success'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npm run build:win-x64
+        run: |
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          bash build/electron-builder.sh --win --x64
       - name: Installer et désinstaller avec des profils témoins sur le runner jetable
         shell: pwsh
         env:

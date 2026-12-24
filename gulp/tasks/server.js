@@ -19,8 +19,8 @@ export function serverCopyDevelopment() {
 //
 export function serverBuildDevelopment(cb) {
     const exec = require('child_process').exec;
-    exec('npm run build:server', () => {
-        cb();
+    exec('npm run build:server', (err) => {
+        cb(err);
     });
 }
 
@@ -93,13 +93,18 @@ export function serverCopyProduction() {
 // Production Build
 //
 export function serverBuildProduction() {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const webpackConfig = require('../../webpack.config.server.production');
         webpack(webpackConfig, (err, stats) => {
             if (err) {
-                throw new PluginError('server:build', err);
+                reject(new PluginError('server:build', err));
+                return;
             }
             log('[server:build]', stats.toString({ colors: true }));
+            if (stats.hasErrors()) {
+                reject(new PluginError('server:build', 'Webpack compilation failed'));
+                return;
+            }
             resolve();
         });
     });
