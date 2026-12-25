@@ -49,7 +49,7 @@ const TransformationSection = ({ headType, updateSelectedModelUniformScalingStat
     const logicalAngle = -angle;
     const canResize = ((isTextVector ? config?.text?.length > 0 : true) && selectedModelArray.length === 1 && !selectedModelArray[0].isStraightLine());
     const canRotate = selectedModelArray.length === 1;
-    const selectedNotHide = (selectedModelArray.length === 1) && selectedModelArray[0].visible || selectedModelArray.length > 1;
+    const selectedNotHide = selectedModelArray.length > 0 && selectedModelArray.every(model => model.visible && modelGroup.layerEditable(model));
     const canFlip = (selectedModelArray.length === 1 && !selectedModelArray[0].isStraightLine());
 
     const SVGCanvasMode = useSelector(state => state[headType]?.SVGCanvasMode);

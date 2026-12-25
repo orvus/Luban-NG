@@ -33,6 +33,9 @@ export default class ReorderOperation2D extends Operation<ReorderOperation2DProp
 
     private apply(order: SvgModel[]) {
         this.state.modelGroup.setModelOrder(order);
-        this.state.svgActions.orderElements(order.map((model) => model.elem));
+        // Multi-layer canvases were already restacked by setModelOrder.
+        if (this.state.modelGroup.drawingLayers.layers.length === 1) {
+            this.state.svgActions.orderElements(order.map((model) => model.elem));
+        }
     }
 }

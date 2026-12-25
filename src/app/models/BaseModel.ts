@@ -131,8 +131,8 @@ abstract class BaseModel {
     public size: TSize;
     public transformation: ModelTransformation = DEFAULT_TRANSFORMATION;
     public visible = true;
-    // A locked laser or CNC model is skipped by clicks, box select and Select All
-    // on the canvas. It is still cut, and the object list can still select it.
+    // Locked objects remain eligible for machining, but cannot be selected
+    // for editing from the canvas or object list.
     public locked = false;
 
     public boundingBox: Box2;

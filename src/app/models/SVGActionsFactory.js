@@ -437,7 +437,10 @@ class SVGActionsFactory {
 
 
 
-    addSelectedSvgModelsByModels(models, isRotate = false) {
+    addSelectedSvgModelsByModels(models, isRotate = false, processingImport = false) {
+        if (!processingImport) {
+            models = models.filter(model => this.modelGroup.layerEditable(model));
+        }
         this.modelGroup.addSelectedModels(models);
 
         const isSelectedRotate3D = isRotate && models.find((model) => {
@@ -464,6 +467,7 @@ class SVGActionsFactory {
     }
 
     setSelectedSvgModelsByModels(models) {
+        models = models.filter(model => this.modelGroup.layerEditable(model));
         this.modelGroup.selectedModelArray = models;
         this.selectedSvgModels = models;
         const elems = models.map(model => model.elem);
@@ -519,11 +523,12 @@ class SVGActionsFactory {
             this.modelGroup.resetModelsPositionZByOrder();
             svgModel.transformation.positionZ = (this.modelGroup.models.length + 1) * INDEXMARGIN;
             svgModel.onTransform();
+            this.modelGroup.placeNewDrawingObject(svgModel);
             this.modelGroup.models.push(svgModel);
             newSVGModels.push(svgModel);
         });
         this.addSelectedSvgModelsByModels(newSVGModels);
-        this.svgContentGroup.resetSelector(newSVGModels.map(model => model.elem));
+        this.svgContentGroup.resetSelector(this.selectedSvgModels.map(model => model.elem));
         this.modelGroup.models = [...this.modelGroup.models];
         this.modelGroup.modelChanged();
     }
@@ -606,6 +611,7 @@ class SVGActionsFactory {
             const svgModel = this.modelGroup.addModel(options);
             svgModel.setParent(this.svgContentGroup.group);
             svgModel.setPreSelection(this.svgContentGroup.preSelectionGroup);
+            this.modelGroup.syncDrawingCanvas();
             return svgModel;
         } catch (e) {
             console.error(e);
@@ -647,6 +653,7 @@ class SVGActionsFactory {
         });
 
         model.elem = newElement;
+        this.modelGroup.syncDrawingCanvas();
     }
 
     selectAllElements(isRotate = false) {
@@ -655,7 +662,7 @@ class SVGActionsFactory {
         const nodes = [];
         for (const node of childNodes) {
             const svgModel = this.getSVGModelByElement(node);
-            if (svgModel !== null && svgModel?.visible && !svgModel.locked) {
+            if (svgModel !== null && svgModel?.visible && !svgModel.locked && this.modelGroup.layerEditable(svgModel)) {
                 // this.selectElements([node]);
                 nodes.push(node);
             }
@@ -672,7 +679,7 @@ class SVGActionsFactory {
     selectElements(elements, isRotate = false) {
         const svgModels = [];
         for (const svgModel of this.modelGroup.models) {
-            if (elements.includes(svgModel.elem)) {
+            if (elements.includes(svgModel.elem) && this.modelGroup.layerEditable(svgModel)) {
                 this.selectedSvgModels.push(svgModel);
                 // todo, not modelGroup here, use flux/editor
                 if (this.modelGroup) {
@@ -683,7 +690,7 @@ class SVGActionsFactory {
         const isSelectedRotate3D = isRotate && this.selectedSvgModels.find((model) => {
             return model.sourceType === 'image3d';
         });
-        this.svgContentGroup.addToSelection(elements, isSelectedRotate3D);
+        this.svgContentGroup.addToSelection(svgModels.map(model => model.elem), isSelectedRotate3D);
         this.modelGroup.addSelectedModels(svgModels);
 
         const selectedElements = this.svgContentGroup.selectedElements;
@@ -762,10 +769,9 @@ class SVGActionsFactory {
         if (this.selectedSvgModels.length === 0) {
             return false;
         }
-        // A locked model selected from the object list is not dragged from the
-        // canvas; a click on it goes to the model below.
+        // An object locked since selection must not intercept drags.
         return this.selectedSvgModels.some((model) => {
-            return !model.locked && isInside(point, model.vertexPoints);
+            return !model.locked && this.modelGroup.layerEditable(model) && isInside(point, model.vertexPoints);
         });
     }
 

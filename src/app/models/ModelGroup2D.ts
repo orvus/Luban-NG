@@ -9,6 +9,7 @@ import {
 } from 'three';
 
 import { HEAD_CNC, HEAD_LASER } from '../constants';
+import { DrawingLayers, initialDrawingLayers, layerEditable, layerOnScreen, syncDrawingCanvas } from '../lib/drawing-layers';
 import i18n from '../lib/i18n';
 import log from '../lib/log';
 import { checkVector3NaN } from '../lib/numeric-utils';
@@ -58,6 +59,8 @@ class ModelGroup2D extends EventEmitter {
     public namesMap: Map<string, { number: number, count: number }> = new Map();
     public object: Group;
     public models: (TModel)[];
+    public drawingLayers = initialDrawingLayers(i18n._('key-CncLaser/Layers-Base'));
+    private lastCanvasModels: TModel[];
     public selectedModelArray: TModel[];
     public _bbox: Box3;
     public materials: TMaterials;
@@ -180,6 +183,33 @@ class ModelGroup2D extends EventEmitter {
         }
     }
 
+    public layerEditable(model: TModel) {
+        return layerEditable(this.drawingLayers, model);
+    }
+
+    public setDrawingLayers(state: DrawingLayers) {
+        this.drawingLayers = state;
+        this.syncDrawingCanvas();
+        this.modelChanged();
+    }
+
+    public syncDrawingCanvas(models = this.models) {
+        syncDrawingCanvas(this.drawingLayers, models);
+        this.lastCanvasModels = this.models;
+    }
+
+    // Imports, duplicates and drawing tools must not put new work on a
+    // hidden/locked base when there is an editable layer in view.
+    public placeNewDrawingObject(model: TModel) {
+        if (!this.layerEditable(model)) {
+            const { layers, assignments } = this.drawingLayers;
+            const target = layers.find(layer => !layer.locked && layerOnScreen(this.drawingLayers, layer));
+            if (target) {
+                this.drawingLayers = { ...this.drawingLayers, assignments: { ...assignments, [model.modelID]: target.id } };
+            }
+        }
+    }
+
     public setModelVisibility(models: TModel[], visible: boolean) {
         models.forEach((model) => {
             model.visible = visible;
@@ -293,6 +323,7 @@ class ModelGroup2D extends EventEmitter {
     public removeAllModels() {
         this.unselectAllModels();
         this._removeAllModels();
+        this.drawingLayers = initialDrawingLayers(i18n._('key-CncLaser/Layers-Base'));
 
         this.modelChanged();
         this.childrenChanged();
@@ -356,6 +387,9 @@ class ModelGroup2D extends EventEmitter {
     }
 
     public arrangeAllModels2D() {
+        if (this.models.some(model => !this.layerEditable(model))) {
+            return;
+        }
         const generateCandidatePoints = (minX, minY, maxX, maxY, step) => {
             const computeDis = (point) => {
                 return point.x * point.x + point.y * point.y;
@@ -989,6 +1023,7 @@ class ModelGroup2D extends EventEmitter {
             reject && reject('err');
         } else {
             // add to group and select
+            this.placeNewDrawingObject(model);
             this.models.push(model);
             // todo, use this to refresh obj list
             this.models = [...this.models];
@@ -1003,6 +1038,10 @@ class ModelGroup2D extends EventEmitter {
     }
 
     public modelChanged() {
+        const { layers } = this.drawingLayers;
+        if (this.lastCanvasModels !== this.models && (layers.length > 1 || layers[0].locked || !layers[0].visible)) {
+            this.syncDrawingCanvas();
+        }
         if (typeof this.onDataChangedCallback === 'function') {
             this.onDataChangedCallback();
         }
