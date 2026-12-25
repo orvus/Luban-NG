@@ -17,6 +17,7 @@ import LaserTestFocusWidget from '../../widgets/LaserTestFocus';
 import VisualizerWidget from '../../widgets/WorkspaceVisualizer';
 import { LoadGcodeOptions } from '../../widgets/CncLaserOutput/Output';
 import { SnapmakerRayMachine } from '../../../machines';
+import HardwareProfilePanel from './HardwareProfilePanel';
 
 const allWidgets = {
     'visualizer': VisualizerWidget,
@@ -54,6 +55,7 @@ const RenderProjectRightView: React.FC<ProjectRightViewProps> = ({ headType, pag
                 'laser-intro-edit-panel', // for starter guide
             )}
         >
+            <HardwareProfilePanel headType={headType} />
             <div className="background-color-white border-radius-8 margin-bottom-8 sm-flex-width overflow-y-auto">
                 <Tabs
                     options={[

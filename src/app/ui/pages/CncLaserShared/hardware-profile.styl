@@ -1,0 +1,64 @@
+.panel {
+    padding: 8px 12px;
+    background: white;
+    margin-bottom: 8px;
+    border-radius: 8px;
+
+    button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: none;
+        border: 0;
+        padding: 0;
+        width: 100%;
+        min-height: 28px;
+        cursor: pointer;
+
+        span {
+            color: #155abb;
+            margin-left: 8px;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+    }
+
+    [role='alert'] {
+        border-left: 3px solid #bc6700;
+        background: #fff6e6;
+        color: #753b00;
+        padding: 4px 8px;
+    }
+}
+
+.form {
+    display: grid;
+    grid-gap: 12px;
+
+    label {
+        display: block;
+        min-width: 0;
+    }
+
+    select, input {
+        width: 100%;
+        display: block;
+        margin-top: 4px;
+        padding: 5px 8px;
+        background: white;
+        border: 1px solid #adb5c0;
+        border-radius: 6px;
+        color: #232e40;
+    }
+
+    [role='alert'] {
+        color: #ae3100;
+    }
+}
+
+.options {
+    display: grid;
+    grid-gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}

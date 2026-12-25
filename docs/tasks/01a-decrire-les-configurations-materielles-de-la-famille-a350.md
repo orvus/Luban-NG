@@ -1,6 +1,6 @@
 # 01A — Décrire les configurations matérielles de la famille A350
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@ Retrouver son montage sans ressaisir la machine, la tête, les accessoires et le
 
 ## Critères d’acceptation
 
-- [ ] Quatre exemples associent la CNC 200 W ou le laser 10 W à chacun des deux modes. Ils n’activent aucun accessoire non déclaré.
-- [ ] L’ouverture d’un projet plus ancien conserve sa géométrie et signale les informations manquantes avant toute utilisation machine.
+- [x] Quatre exemples associent la CNC 200 W ou le laser 10 W à chacun des deux modes. Ils n’activent aucun accessoire non déclaré.
+- [x] L’ouverture d’un projet plus ancien conserve sa géométrie et signale les informations manquantes avant toute utilisation machine.
 
 ## Tests et recette
 
@@ -31,6 +31,10 @@ Retrouver son montage sans ressaisir la machine, la tête, les accessoires et le
 ## Point de vigilance
 
 Une famille commerciale ne décrit pas le montage physique. Garder les valeurs inconnues explicites et ne jamais les transformer en capacités validées.
+
+## Vérification de la branche
+
+[Utilisation, profils de référence, captures et réserves de validation](../validation-01a.md)
 
 ## Points d’entrée
 

@@ -24,6 +24,7 @@ import {
 } from '../../constants';
 import { CylinderWorkpieceReference, OriginType, RectangleWorkpieceReference, convertMaterialsToWorkpiece } from '../../constants/coordinate';
 import { HEAD_CNC, HEAD_LASER, HEAD_PRINTING, SINGLE_EXTRUDER_TOOLHEAD_FOR_SM2 } from '../../constants/machines';
+import CompoundOperation from '../../core/CompoundOperation';
 import { checkIsGCodeFile, checkIsSnapmakerProjectFile } from '../../lib/check-name';
 import { waitForEditorReady } from '../../lib/editor-ready';
 import { logModuleVisit } from '../../lib/gaEvent';
@@ -35,8 +36,11 @@ import { bubbleSortByAttribute } from '../../lib/numeric-utils';
 import UniApi from '../../lib/uni-api';
 import { UniformToolpathConfig } from '../../lib/uniform-toolpath-config';
 import { getCurrentHeadType } from '../../lib/url-utils';
+import { currentMount, matchesMount, readProfile, recoverProfile } from '../../machines/a350-profile';
+import type { HardwareProfile, Workshop } from '../../machines/a350-profile';
 import { machineStore } from '../../store/local-storage';
 import { actions as editorActions } from '../editor';
+import ProfileOperation from '../operation-history/ProfileOperation';
 import { actions as printingActions } from '../printing';
 import { synchronizeMeshFile } from '../printing/actions-mesh';
 import { actions as workspaceActions } from '../workspace';
@@ -58,6 +62,8 @@ const INITIAL_STATE = {
         initState: true
     },
     [HEAD_CNC]: {
+        hardwareProfile: null,
+        profileWarning: null,
         findLastEnvironment: false,
         targetFile: null,
         openedFile: null,
@@ -66,6 +72,8 @@ const INITIAL_STATE = {
         initState: true
     },
     [HEAD_LASER]: {
+        hardwareProfile: null,
+        profileWarning: null,
         findLastEnvironment: false,
         targetFile: null,
         openedFile: null,
@@ -120,6 +128,30 @@ export const actions = {
         };
     },
 
+    applyHardwareProfile: (headType: Workshop, selection: HardwareProfile) => (dispatch, getState) => {
+        const { machine, project, [headType]: editor } = getState();
+        const mount = currentMount(machine, headType, editor.materials?.isRotate);
+        const profile = readProfile(selection);
+        if (!profile || !matchesMount(profile, mount) || editor.isGcodeGenerating || project.general.opening) {
+            return false;
+        }
+        const { hardwareProfile, profileWarning } = project[headType];
+        const operation = new ProfileOperation({
+            from: { hardwareProfile, profileWarning },
+            to: { hardwareProfile: profile, profileWarning: null },
+            apply: (state) => {
+                dispatch(actions.updateState(headType, state));
+                dispatch(editorActions.clearGcodeFile(headType));
+                dispatch(editorActions.resetProcessState(headType));
+            }
+        });
+        operation.redo();
+        const operations = new CompoundOperation();
+        operations.push(operation);
+        dispatch(operationHistoryActions.setOperations(headType, operations));
+        return true;
+    },
+
     initRecoverService: () => (dispatch, getState) => {
         const startService = async (envHeadType) => {
             // disable auto recovery if openedFile set
@@ -154,6 +186,10 @@ export const actions = {
         machineInfo.size = size;
         machineInfo.series = series;
         machineInfo.toolHead = toolHead;
+        const { hardwareProfile } = getState().project[headType];
+        if (hardwareProfile) {
+            machineInfo.hardwareProfile = hardwareProfile;
+        }
 
         envObj.machineInfo = machineInfo;
 
@@ -304,6 +340,8 @@ export const actions = {
         const modState = getState()[envHeadType];
         dispatch(operationHistoryActions.clear(envHeadType));
         if (envHeadType === HEAD_CNC || envHeadType === HEAD_LASER) {
+            // Restore the embedded revision, never the latest setup from this computer.
+            dispatch(actions.updateState(envHeadType, recoverProfile(envObj.machineInfo, getState().machine.series)));
             modActions = editorActions;
             // Drop the G-code of the project that was open before, so Export
             // cannot offer it. Processing a model used to reset this as a side
@@ -731,6 +769,7 @@ export const actions = {
         }
 
         if (newHeadType === HEAD_CNC || newHeadType === HEAD_LASER) {
+            dispatch(actions.updateState(newHeadType, { hardwareProfile: null, profileWarning: null }));
             dispatch(editorActions.updateState(newHeadType, {
                 page: PAGE_EDITOR,
                 displayedType: DISPLAYED_TYPE_MODEL
