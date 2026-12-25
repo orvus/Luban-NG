@@ -42,6 +42,8 @@ import { currentMount, matchesMount, readProfile, recoverProfile } from '../../m
 import type { HardwareProfile, Workshop } from '../../machines/a350-profile';
 import { machineStore } from '../../store/local-storage';
 import { actions as editorActions } from '../editor';
+import { restoreLot, snapshot, stockThickness } from '../../lib/material-lots';
+import type { ProjectLot } from '../../lib/material-lots';
 import ProfileOperation from '../operation-history/ProfileOperation';
 import { actions as printingActions } from '../printing';
 import { synchronizeMeshFile } from '../printing/actions-mesh';
@@ -65,6 +67,8 @@ const INITIAL_STATE = {
         initState: true
     },
     [HEAD_CNC]: {
+        materialLot: null,
+        lotWarning: false,
         hardwareProfile: null,
         profileWarning: null,
         findLastEnvironment: false,
@@ -75,6 +79,8 @@ const INITIAL_STATE = {
         initState: true
     },
     [HEAD_LASER]: {
+        materialLot: null,
+        lotWarning: false,
         hardwareProfile: null,
         profileWarning: null,
         findLastEnvironment: false,
@@ -130,6 +136,37 @@ export const actions = {
         };
     },
 
+    applyMaterialLot: (headType: Workshop, selection: ProjectLot | null) => (dispatch, getState) => {
+        const { machine, project, [headType]: editor } = getState();
+        const value = snapshot(selection, headType);
+        const { materials } = editor;
+        if (editor.isGcodeGenerating || project.general.opening || !materials) return false;
+        if (selection !== null && (!value || value.scope.machine !== machine.series
+            || value.scope.module !== machine.toolHead?.[`${headType}Toolhead`]
+            || value.scope.rotary !== materials.isRotate)) return false;
+        const changeStock = value && !materials.isRotate;
+        const operation = new ProfileOperation<{ materialLot: ProjectLot | null; lotWarning: boolean; z: number }>({
+            from: { materialLot: project[headType].materialLot, lotWarning: project[headType].lotWarning, z: materials.z },
+            to: { materialLot: value, lotWarning: false, z: changeStock ? stockThickness(value.lot) : materials.z },
+            apply: ({ materialLot, lotWarning, z }) => {
+                const current = getState()[headType].materials;
+                if (changeStock && !current.isRotate) {
+                    const workpiece = convertMaterialsToWorkpiece({ ...current, z });
+                    dispatch(editorActions.setWorkpiece(headType, workpiece.shape, workpiece.size));
+                    dispatch(editorActions.updateWorkpieceObject(headType));
+                }
+                dispatch(actions.updateState(headType, { materialLot, lotWarning }));
+                dispatch(editorActions.clearGcodeFile(headType));
+                dispatch(editorActions.resetProcessState(headType));
+            }
+        });
+        operation.redo();
+        const operations = new CompoundOperation();
+        operations.push(operation);
+        dispatch(operationHistoryActions.setOperations(headType, operations));
+        return true;
+    },
+
     applyHardwareProfile: (headType: Workshop, selection: HardwareProfile) => (dispatch, getState) => {
         const { machine, project, [headType]: editor } = getState();
         const mount = currentMount(machine, headType, editor.materials?.isRotate);
@@ -183,17 +220,15 @@ export const actions = {
 
         const machineState = getState().machine;
         const { size, series, toolHead } = machineState;
-        const machineInfo = {};
-        machineInfo.headType = headType;
-        machineInfo.size = size;
-        machineInfo.series = series;
-        machineInfo.toolHead = toolHead;
-        const { hardwareProfile } = getState().project[headType];
-        if (hardwareProfile) {
-            machineInfo.hardwareProfile = hardwareProfile;
-        }
-
-        envObj.machineInfo = machineInfo;
+        const { hardwareProfile, materialLot } = getState().project[headType];
+        envObj.machineInfo = {
+            headType,
+            size,
+            series,
+            toolHead,
+            ...(hardwareProfile ? { hardwareProfile } : {}),
+            ...(materialLot ? { materialLot } : {})
+        };
 
         envObj.version = pkg?.version;
         if (headType === HEAD_CNC || headType === HEAD_LASER) {
@@ -351,6 +386,11 @@ export const actions = {
         if (envHeadType === HEAD_CNC || envHeadType === HEAD_LASER) {
             // Restore the embedded revision, never the latest setup from this computer.
             dispatch(actions.updateState(envHeadType, recoverProfile(envObj.machineInfo, getState().machine.series)));
+            const embedded = envObj.machineInfo?.materialLot;
+            dispatch(actions.updateState(envHeadType, {
+                materialLot: restoreLot(embedded, envHeadType),
+                lotWarning: embedded != null && !snapshot(embedded, envHeadType)
+            }));
             modActions = editorActions;
             // Drop the G-code of the project that was open before, so Export
             // cannot offer it. Processing a model used to reset this as a side
@@ -785,7 +825,7 @@ export const actions = {
         }
 
         if (newHeadType === HEAD_CNC || newHeadType === HEAD_LASER) {
-            dispatch(actions.updateState(newHeadType, { hardwareProfile: null, profileWarning: null }));
+            dispatch(actions.updateState(newHeadType, { materialLot: null, lotWarning: false, hardwareProfile: null, profileWarning: null }));
             dispatch(editorActions.updateState(newHeadType, {
                 page: PAGE_EDITOR,
                 displayedType: DISPLAYED_TYPE_MODEL

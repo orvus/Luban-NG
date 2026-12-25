@@ -19,6 +19,7 @@ import { LoadGcodeOptions } from '../../widgets/CncLaserOutput/Output';
 import { SnapmakerRayMachine } from '../../../machines';
 import ReachPanel from './ReachPanel';
 import HardwareProfilePanel from './HardwareProfilePanel';
+import MaterialLotPanel from './MaterialLotPanel';
 
 const allWidgets = {
     'visualizer': VisualizerWidget,
@@ -57,6 +58,7 @@ const RenderProjectRightView: React.FC<ProjectRightViewProps> = ({ headType, pag
             )}
         >
             <HardwareProfilePanel headType={headType} />
+            <MaterialLotPanel headType={headType} />
             <div className="background-color-white border-radius-8 margin-bottom-8 sm-flex-width overflow-y-auto">
                 <ReachPanel headType={headType} />
                 <Tabs

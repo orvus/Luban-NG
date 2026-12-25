@@ -10,6 +10,7 @@ import {
     CNC_DEFAULT_GCODE_PARAMETERS_DEFINITION
 } from '../../../../constants';
 import i18n from '../../../../lib/i18n';
+import { excludedOperations, identifiedOperation } from '../../../../lib/material-operations';
 import { TextInput } from '../../../components/Input';
 import ToolParameters from './ToolParameters';
 import TipTrigger from '../../../components/TipTrigger';
@@ -21,6 +22,7 @@ import gerberDepthSuggestion from '../gerberDepthSuggestion';
 class CncParameters extends PureComponent {
     static propTypes = {
         toolDefinitions: PropTypes.array.isRequired,
+        excluded: PropTypes.array.isRequired,
         activeToolDefinition: PropTypes.object.isRequired,
         isModifiedDefinition: PropTypes.bool.isRequired,
         toolPath: PropTypes.object.isRequired,
@@ -216,7 +218,10 @@ class CncParameters extends PureComponent {
                                                     label: i18n._('key-Cnc/ToolpathParameters-Fill'),
                                                     value: 'pocket'
                                                 }
-                                            ]}
+                                            ].filter(option => !this.props.excluded.includes(identifiedOperation('cnc', {
+                                                type,
+                                                gcodeConfig: { pathType: option.value }
+                                            })))}
                                             placeholder={i18n._('key-Cnc/ToolpathParameters-Methodtips_Choose carving path')}
                                             value={pathType}
                                             onChange={(option) => {
@@ -388,6 +393,7 @@ const mapStateToProps = (state) => {
     const { multipleEngine } = state.machine;
     const { materials, modelGroup } = state.cnc;
     return {
+        excluded: excludedOperations(state, 'cnc'),
         multipleEngine,
         materials,
         modelGroup

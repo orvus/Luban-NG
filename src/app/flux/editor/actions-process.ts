@@ -10,6 +10,7 @@ import { DISPLAYED_TYPE_MODEL, DISPLAYED_TYPE_TOOLPATH, HEAD_CNC, HEAD_LASER, Mo
 import { JobOffsetMode, Origin, OriginType } from '../../constants/coordinate';
 import CompoundOperation from '../../core/CompoundOperation';
 import { controller } from '../../communication/socket-communication';
+import { conflictsWithLot } from '../../lib/material-operations';
 import { logSvgSlice } from '../../lib/gaEvent';
 import i18n from '../../lib/i18n';
 import { PROCESS_STAGE, STEP_STAGE } from '../../lib/manager/ProgressManager';
@@ -29,6 +30,12 @@ import { actions as projectActions } from '../project';
 import { SnapmakerRayMachine } from '../../machines';
 
 let toastId;
+function materialConflict(state, headType, paths = state[headType].toolPathGroup.getToolPaths()) {
+    if (!conflictsWithLot(state, headType, paths)) return false;
+    toast(makeSceneToast('warning', i18n._('This operation is excluded for the material lot.')));
+    return true;
+}
+
 export const processActions = {
     /**
      * Re-generate tool paths for tool path objects.
@@ -79,6 +86,11 @@ export const processActions = {
         const { SVGActions, toolPathGroup } = getState()[headType];
         toolPathGroup.computeReferenceBox();
         toolPathGroup.checkoutToolPathStatus();
+        if (materialConflict(getState(), headType)) {
+            dispatch(processActions.clearGcodeFile(headType));
+            dispatch(baseActions.updateState(headType, { needToPreview: true }));
+            return;
+        }
         const active = toolPathGroup.toolPaths.filter(path => path.visible && path.hasVisibleModels());
         if (!active.length || toolPathGroup.getOperationIssues().some(issue => issue.blocking)) {
             dispatch(processActions.clearGcodeFile(headType));
@@ -309,6 +321,7 @@ export const processActions = {
         }
 
         const toolPath = toolPathGroup.createToolPath({ materials });
+        if (toolPath && materialConflict(getState(), headType, [toolPath])) return null;
         if (toolPath) {
             dispatch(
                 baseActions.updateState(headType, {
@@ -338,6 +351,7 @@ export const processActions = {
                     : { multiPassEnabled: true })
             };
         }
+        if (materialConflict(getState(), headType, [toolPath])) return null;
         dispatch(processActions.changePlan(headType, group => group.saveToolPath(toolPath, { materials, origin }, false)));
         return toolPath;
     },
@@ -392,6 +406,7 @@ export const processActions = {
     },
 
     saveToolPath: (headType, toolPath) => (dispatch, getState) => {
+        if (materialConflict(getState(), headType, [toolPath])) return;
         const { materials, origin, autoPreviewEnabled, displayedType } = getState()[headType];
         dispatch(processActions.changePlan(headType, group => group.saveToolPath(toolPath, { materials, origin }, false)));
         if (autoPreviewEnabled || displayedType === DISPLAYED_TYPE_TOOLPATH) {
@@ -400,7 +415,9 @@ export const processActions = {
     },
 
     duplicateOperation: (headType, id, name) => (dispatch, getState) => {
-        const { materials, origin } = getState()[headType];
+        const { materials, origin, toolPathGroup } = getState()[headType];
+        const source = toolPathGroup.getToolPath(id);
+        if (!source || materialConflict(getState(), headType, [source])) return;
         dispatch(processActions.changePlan(headType, group => group.duplicateOperation(id, name, { materials, origin })));
     },
 
@@ -411,7 +428,8 @@ export const processActions = {
     },
 
     updateToolPath: (headType, toolPathId, newState) => (dispatch, getState) => {
-        const { materials } = getState()[headType];
+        const { toolPathGroup, materials } = getState()[headType];
+        if (newState.visible && materialConflict(getState(), headType, [{ ...toolPathGroup.getToolPath(toolPathId), ...newState }])) return;
         dispatch(processActions.changePlan(headType, group => group.updateToolPath(toolPathId, newState, { materials })));
     },
 
@@ -445,6 +463,7 @@ export const processActions = {
 
         const toolPathGroup = getState()[headType].toolPathGroup as ToolPathGroup;
 
+        if (materialConflict(getState(), headType, [toolPathGroup.getToolPath(toolPathId)])) return;
         if (toolPathGroup.getGenerateToolPathTask(toolPathId)) {
             dispatch(
                 baseActions.updateState(headType, {
@@ -484,6 +503,11 @@ export const processActions = {
             const origin: Origin = getState()[headType].origin;
 
             const currentToolHead = headType === HEAD_CNC ? toolHead.cncToolhead : toolHead.laserToolhead;
+            if (materialConflict(getState(), headType)) {
+                dispatch(processActions.clearGcodeFile(headType));
+                dispatch(baseActions.updateState(headType, { needToPreview: true }));
+                return;
+            }
             const toolPaths = toolPathGroup.getCommitGenerateGcodeInfos();
             if (!toolPaths || toolPaths.length === 0) {
                 return;
@@ -629,6 +653,7 @@ export const processActions = {
      * @returns {Function}
      */
     commitGenerateViewPath: headType => (dispatch, getState) => {
+        if (materialConflict(getState(), headType)) return;
         const { toolPathGroup, materials, progressStatesManager } = getState()[headType];
 
         const viewPathInfos = toolPathGroup.getCommitGenerateViewPathInfos({ materials });
@@ -657,6 +682,7 @@ export const processActions = {
      * Dexel carve at 0.1 mm (flat/ball/V bit stamps). Separate from heightfield mesh preview.
      */
     commitGenerateSolidSimulation: headType => (dispatch, getState) => {
+        if (materialConflict(getState(), headType)) return;
         if (headType !== HEAD_CNC) {
             return;
         }
