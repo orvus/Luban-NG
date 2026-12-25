@@ -70,3 +70,5 @@ La recette ciblée ne couvre pas l’ouverture d’une archive sur disque dans l
 ## Contrôle complet de la branche
 
 Sur la base `0b5ed6a`, `bash scripts/verify.sh full` a réussi sous Linux avec Node 20.19.6 et npm 9.9.4. Les 39 tests Python et les 819 assertions Tape passent. ESLint a signalé 310 avertissements et Stylint 333, dont deux pour la propriété CSS `grid-gap` du panneau. Aucune erreur de style.
+
+La compilation de production `npm run build` du code de [1637df3](https://github.com/orvus/Luban-NG/commit/1637df32d2233a8904353d7c85eca6ad314b956d) a réussi sous Linux. Webpack a émis trois avertissements sur la taille des fichiers et les performances. Aucun paquet installé ni essai sur machine pour cette branche.
