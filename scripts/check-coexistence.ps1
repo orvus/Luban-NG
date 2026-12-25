@@ -7,6 +7,10 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:NG_RUNNER -ne 'github-hosted' -or
 
 $package = Get-Content -Raw 'src/package.json' | ConvertFrom-Json
 $setup = Get-Item "output/Luban-NG-$($package.version)-win-x64.exe"
+$hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash
+$signature = (Get-AuthenticodeSignature -LiteralPath $setup.FullName).Status.ToString()
+if ($signature -ne "NotSigned") { throw "Unexpected signature status: $signature" }
+Write-Output "Testing $($setup.Name) $signature SHA256 $hash"
 $programs = Join-Path $env:LOCALAPPDATA 'Programs'
 $target = Join-Path $programs 'Luban-NG'
 $exe = Join-Path $target 'Luban-NG.exe'
@@ -91,3 +95,18 @@ foreach ($path in @($exe, $shortcut)) {
 }
 Assert-ProfilesAndAssociations
 Write-Output 'Uninstalled. All marker files and project associations preserved.'
+
+$drop = '.luban-ng/ci/test'
+$copy = Join-Path $drop $setup.Name
+Copy-Item -LiteralPath $setup.FullName -Destination $copy
+if ((Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash -ne $hash) { throw 'Installer changed' }
+"$hash  $($setup.Name)" | Set-Content -LiteralPath "$drop/SHA256SUMS" -Encoding utf8NoBOM
+@{
+    revision = $env:GITHUB_SHA
+    version = $package.version
+    filename = $setup.Name
+    signature = $signature
+    sha256 = $hash
+    runner = $env:ImageVersion
+    run = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+} | ConvertTo-Json | Set-Content -LiteralPath "$drop/installer.json" -Encoding utf8NoBOM

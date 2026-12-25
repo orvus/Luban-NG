@@ -1,6 +1,6 @@
 # WSL 2 et Linux
 
-La référence de construction Linux est le [workflow de livraison](../.github/workflows/build-on-create-release.yml). Utiliser un terminal Bash et une copie de travail sur le système de fichiers Linux. Sous WSL, conserver ce clone sous `$HOME` et garder le clone Windows distinct.
+La référence de construction Linux est le [workflow de livraison](../.github/legacy/build-on-create-release.yml). Utiliser un terminal Bash et une copie de travail sur le système de fichiers Linux. Sous WSL, conserver ce clone sous `$HOME` et garder le clone Windows distinct.
 
 ## Préparer le terminal
 

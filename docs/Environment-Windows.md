@@ -1,6 +1,6 @@
 # Windows 10 ou 11 x64
 
-La référence de construction Windows de Luban Next est le [workflow de livraison](../.github/workflows/build-on-create-release.yml). Elle utilise Node 20, npm 9 et Python 3.12. La procédure historique Node 16 et les anciens outils Windows installés par npm sont écartés. Aucun jeton de registre privé n’est nécessaire au diagnostic.
+La référence de construction Windows de Luban Next est le [workflow de livraison](../.github/legacy/build-on-create-release.yml). Elle utilise Node 20, npm 9 et Python 3.12. La procédure historique Node 16 et les anciens outils Windows installés par npm sont écartés. Aucun jeton de registre privé n’est nécessaire au diagnostic.
 
 1. Préparer Git for Windows avec Git Bash, Node et npm pour Windows, Python 3.12 x64 avec `venv` et pip, puis les outils de compilation Visual Studio 2022 avec la charge de travail C++ pour bureau et le SDK Windows. Conserver un environnement de développement distinct de la machine d’atelier.
 2. Ouvrir Git Bash dans un répertoire utilisateur local et exécuter les commandes ci-dessous. Le résultat de Node doit indiquer `win32 x64`. Vérifier que Python est le véritable interpréteur Windows et que Bash vient de Git for Windows. Écarter les alias Microsoft Store et les exécutables WSL.
