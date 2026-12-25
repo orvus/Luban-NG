@@ -1,6 +1,6 @@
 # 00C — Isoler l’identité de l’application et ses mises à jour
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@ Installer Luban NG à côté de Luban et Luban Next sans remplacer une installat
 
 ## Critères d’acceptation
 
-- [ ] Une installation et une désinstallation de test laissent les autres applications et leur configuration intactes.
-- [ ] Aucun exécutable amont n’est proposé comme mise à jour NG. Le menu À propos donne la provenance réelle du binaire.
+- [x] Une installation et une désinstallation de test laissent les autres applications et leur configuration intactes.
+- [x] Aucun exécutable amont n’est proposé comme mise à jour NG. Le menu À propos donne la provenance réelle du binaire.
 
 ## Tests et recette
 
@@ -31,6 +31,12 @@ Installer Luban NG à côté de Luban et Luban Next sans remplacer une installat
 ## Point de vigilance
 
 Valider les noms sur les plateformes prises en charge avant diffusion. Ne jamais modifier les profils réels pour tester.
+
+## Vérification de la branche
+
+[Profils, copie facultative et captures avant/après](../identite-ng.md)
+
+[Recette et limites du lot 00A–00C](../validation-00abc.md)
 
 ## Points d’entrée
 

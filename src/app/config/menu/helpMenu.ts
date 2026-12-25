@@ -1,6 +1,10 @@
 import isElectron from 'is-electron';
 import UniApi from '../../lib/uni-api';
 
+export function showAbout() {
+    UniApi.Event.emit('appbar-menu:about.show');
+}
+
 export default {
     id: 'help',
     label: 'key-App/Menu-Help',
@@ -92,16 +96,10 @@ export default {
         },
         { type: 'separator' },
         {
-            label: 'key-App/Menu-Software Update',
-            id: 'software-update',
+            label: 'key-App/About-Title',
+            id: 'about',
             enabled: true,
-            click: (menuItem, browserWindow) => {
-                if (isElectron()) {
-                    browserWindow.webContents.send('check-for-updates.show');
-                } else {
-                    UniApi.Event.emit('appbar-menu:check-for-updates.show');
-                }
-            }
+            click: showAbout
         },
         {
             label: 'key-App/Menu-Reset Configurations',

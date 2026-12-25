@@ -355,7 +355,7 @@ class SVGCanvas extends React.PureComponent<SVGCanvasProps> {
 
         this.svgContainer.append(this.svgContent);
 
-        const comment = document.createComment('Created by Luban Next');
+        const comment = document.createComment('Created by Luban NG');
         this.svgContent.append(comment);
 
         this.svgContentGroup = new SVGContentGroup({

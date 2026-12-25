@@ -38,7 +38,7 @@ const getUserConfig = (name) => {
                 data = JSON.parse(fs.readFileSync(userData.path[name], 'utf8') || '{}');
             }
         } else {
-            data = JSON.parse(localStorage.getItem(`Snapmaker-${name}`) || '{}');
+            data = JSON.parse(localStorage.getItem(`Luban-NG-${name}`) || '{}');
         }
 
         if (typeof data === 'object') {
@@ -71,7 +71,7 @@ const getLocalStore = (name) => {
                     const fs = window.require('fs'); // Use window.require to require fs module in Electron
                     fs.writeFileSync(userData.path[name], value);
                 }
-                localStorage.setItem(`Snapmaker-${name}`, value);
+                localStorage.setItem(`Luban-NG-${name}`, value);
             } catch (e) {
                 log.error(e);
             }
@@ -123,6 +123,7 @@ const storeManager = {
         printingStore.clear();
         editorStore.clear();
         downloadManagerStore.clear();
+        Object.keys(stores).forEach(name => window.localStorage.removeItem(`Luban-NG-${name}`));
     },
     get: () => {
         return _.merge(machineStore.get(), widgetStore.get(), printingStore.get(), editorStore.get(), downloadManagerStore.get());

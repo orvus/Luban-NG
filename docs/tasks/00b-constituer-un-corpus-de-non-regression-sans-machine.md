@@ -1,6 +1,6 @@
 # 00B — Constituer un corpus de non-régression sans machine
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@ Connaître les résultats de la base Luban Next et rendre mesurables les évolut
 
 ## Critères d’acceptation
 
-- [ ] Un clone préparé rejoue les quatre combinaisons sans ouvrir de port ni envoyer une commande. Les jeux de données sont libres et reproductibles.
-- [ ] Une mutation d’unité ou d’angle échoue sur une assertion nommée. Deux exécutions identiques produisent les mêmes résultats.
+- [x] Un clone préparé rejoue les quatre combinaisons sans ouvrir de port ni envoyer une commande. Les jeux de données sont libres et reproductibles.
+- [x] Une mutation d’unité ou d’angle échoue sur une assertion nommée. Deux exécutions identiques produisent les mêmes résultats.
 
 ## Tests et recette
 
@@ -31,6 +31,12 @@ Connaître les résultats de la base Luban Next et rendre mesurables les évolut
 ## Point de vigilance
 
 Le comportement historique peut comporter un défaut. Consigner séparément référence observée et résultat métier attendu.
+
+## Vérification de la branche
+
+[Corpus, procédure de mise à jour et registre des écarts](../regression-00b.md)
+
+[Recette et limites du lot 00A–00C](../validation-00abc.md)
 
 ## Points d’entrée
 

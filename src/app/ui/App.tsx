@@ -50,7 +50,6 @@ class App extends React.PureComponent<AppProps, AppState> {
         functionsInit: PropTypes.func.isRequired,
         textInit: PropTypes.func.isRequired,
         appGlobalInit: PropTypes.func.isRequired,
-        shouldCheckForUpdate: PropTypes.bool.isRequired,
         enableShortcut: PropTypes.bool.isRequired,
         updateMultipleEngine: PropTypes.func.isRequired,
         menuDisabledCount: PropTypes.number,
@@ -134,12 +133,6 @@ class App extends React.PureComponent<AppProps, AppState> {
         this.props.textInit();
         this.props.appGlobalInit();
         UniApi.Window.initWindow();
-        // auto update
-        setTimeout(() => {
-            if (this.props.shouldCheckForUpdate) {
-                UniApi.Update.checkForUpdate();
-            }
-        }, 200);
 
         ShortcutManager.register(this.shortcutHandler);
     }
@@ -194,20 +187,16 @@ class App extends React.PureComponent<AppProps, AppState> {
 }
 
 const mapStateToProps = (state) => {
-    const machineInfo = state.machine;
-
     const activeMachine = state.machine.activeMachine;
 
     const { menuDisabledCount } = state.appbarMenu;
     let enableShortcut = state[window.location.hash.slice(2)]?.enableShortcut;
     enableShortcut = (typeof enableShortcut === 'undefined' ? true : enableShortcut);
-    const { shouldCheckForUpdate } = machineInfo;
 
     return {
         activeMachine,
         enableShortcut,
-        menuDisabledCount,
-        shouldCheckForUpdate
+        menuDisabledCount
     };
 };
 

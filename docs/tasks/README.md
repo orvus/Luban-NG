@@ -29,9 +29,9 @@ P0 couvre les fondations et contrôles prioritaires. P1 couvre les fonctions de 
 
 | ID | Tâche | Priorité | État | Prérequis |
 | --- | --- | --- | --- | --- |
-| [00A](00a-reproduire-lenvironnement-de-developpement-sur-windows-et-wsl.md) | Reproduire l’environnement de développement sur Windows et WSL | P0 | À faire | — |
-| [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md) | Constituer un corpus de non-régression sans machine | P0 | À faire | [00A](00a-reproduire-lenvironnement-de-developpement-sur-windows-et-wsl.md) |
-| [00C](00c-isoler-lidentite-de-lapplication-et-ses-mises-a-jour.md) | Isoler l’identité de l’application et ses mises à jour | P0 | À faire | [00A](00a-reproduire-lenvironnement-de-developpement-sur-windows-et-wsl.md) |
+| [00A](00a-reproduire-lenvironnement-de-developpement-sur-windows-et-wsl.md) | Reproduire l’environnement de développement sur Windows et WSL | P0 | En revue | — |
+| [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md) | Constituer un corpus de non-régression sans machine | P0 | En revue | [00A](00a-reproduire-lenvironnement-de-developpement-sur-windows-et-wsl.md) |
+| [00C](00c-isoler-lidentite-de-lapplication-et-ses-mises-a-jour.md) | Isoler l’identité de l’application et ses mises à jour | P0 | En revue | [00A](00a-reproduire-lenvironnement-de-developpement-sur-windows-et-wsl.md) |
 | [00D](00d-produire-et-controler-un-installateur-windows-x64.md) | Produire et contrôler un installateur Windows x64 | P0 | À faire | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md), [00C](00c-isoler-lidentite-de-lapplication-et-ses-mises-a-jour.md) |
 | [00E](00e-executer-les-controles-applicatifs-sur-les-contributions.md) | Exécuter les contrôles applicatifs sur les contributions | P0 | À faire | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md) |
 | [00F](00f-suivre-les-correctifs-amont-et-leurs-licences.md) | Suivre les correctifs amont et leurs licences | P0 | À faire | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md) |

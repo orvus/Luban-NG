@@ -1,55 +1,25 @@
-## Ubuntu & Debian
+# WSL 2 et Linux
 
-- Update software sources.
+La référence de construction Linux est le [workflow de livraison](../.github/workflows/build-on-create-release.yml). Utiliser un terminal Bash et une copie de travail sur le système de fichiers Linux. Sous WSL, conserver ce clone sous `$HOME` et garder le clone Windows distinct.
 
-    ```Bash
-    > sudo apt update
-    ```
+## Préparer le terminal
 
-- Install `Git`.
+Installer pour la distribution cible Git, Node 20, npm 9, Python 3.12 avec pip et venv, une chaîne C++ avec make et les en-têtes Fontconfig. Sous Debian ou Ubuntu, les paquets de base pour la compilation comprennent `build-essential`, `python3-venv` et `libfontconfig1-dev`. Les bibliothèques nécessaires au chargement du binaire Electron, notamment GTK 3 et NSS, dépendent de la distribution. Les outils de création de paquets RPM ne sont pas requis pour ouvrir l’éditeur.
 
-    ```Bash
-    > sudo apt install git
-    ```
+```bash
+type -a git bash node npm python3
+node -p "process.platform + ' ' + process.arch"
+npm --version
+python3 -c "import sys, venv; print(sys.executable, sys.version)"
+c++ -print-file-name=libfontconfig.so
+git clone https://github.com/orvus/Luban-NG.git "$HOME/Luban NG Linux"
+cd "$HOME/Luban NG Linux"
+```
 
-- Install Node.js 16. You can use [NVM (Node Version Manager)](https://github.com/nvm-sh/nvm) to install and manage multiple Node.js versions:
+Node doit renvoyer `linux` et l’architecture du système cible. Écarter les installations Windows accessibles via `/mnt/c/`. La reconstruction utilise `build/.gyp-python/bin/`. Un environnement Python provenant de `Scripts/python.exe` ou un répertoire de dépendances Windows nécessite un nouveau clone Linux.
 
-    ```Bash
-    > nvm install 16
-    > nvm use 16
-    ```
+## Vérifier la session graphique
 
-- Install dependencies for Linux builds and compilation environment for third-party dependencies.
+Pour afficher Electron sous WSL, disposer de WSLg ou d’un affichage Linux opérationnel. Vérifier `DISPLAY` ou `WAYLAND_DISPLAY`. Le diagnostic en mode Node peut s’exécuter sans fenêtre, sous réserve de disposer des bibliothèques système requises par le binaire Electron. Un chargement réussi ne valide ni le rendu, ni le démarrage Windows.
 
-    ```Bash
-    > sudo apt install rpm
-    > sudo apt install make g++ libfontconfig-dev
-    ```
-
-## CentOS
-
-- Update software sources.
-
-    ```Bash
-    > sudo yum update
-    ```
-
-- Install `Git`.
-
-    ```Bash
-    > sudo yum install git
-    ```
-
-- Install Node.js 16. You can use [NVM (Node Version Manager)](https://github.com/nvm-sh/nvm) to install and manage multiple Node.js versions:
-
-    ```Bash
-    > nvm install 16
-    > nvm use 16
-    ```
-
-- Install dependencies for Linux builds and compilation environment for third-party dependencies.
-
-    ```Bash
-    > sudo yum install rpm-build
-    > sudo yum install make gcc-c++ freetype-devel fontconfig-devel
-    ```
+Poursuivre avec [le guide commun](Development.md#préparer-chaque-clone). Conserver le système et le noyau dans le bilan afin de distinguer Linux natif et WSL.

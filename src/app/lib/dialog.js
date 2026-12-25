@@ -35,7 +35,7 @@ const Dialog = {
             const openDialogReturnValue = await remote.dialog.showOpenDialog(
                 currentWindow,
                 {
-                    title: 'Luban Next',
+                    title: 'Luban NG',
                     filters: [{ name: 'files', extensions }],
                     properties: isMultiSelect ? defaultProperties.concat('multiSelections') : defaultProperties
                 }
@@ -58,7 +58,7 @@ const Dialog = {
         if (isElectron()) {
             const remote = window.require('@electron/remote');
             const { dialog } = remote;
-            options.title = 'Luban Next';
+            options.title = 'Luban NG';
             if (modal) {
                 const currentWindow = remote.getCurrentWindow();
                 return dialog.showMessageBox(currentWindow, options);
@@ -72,7 +72,7 @@ const Dialog = {
         if (isElectron()) {
             const remote = window.require('@electron/remote');
             const { dialog } = remote;
-            options.title = 'Luban Next';
+            options.title = 'Luban NG';
             if (modal) {
                 const currentWindow = remote.getCurrentWindow();
                 return dialog.showSaveDialog(currentWindow, options);

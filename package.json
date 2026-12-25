@@ -1,12 +1,13 @@
 {
-  "name": "snapmaker-luban",
+  "name": "luban-ng",
+  "productName": "Luban NG",
   "version": "4.17.11",
-  "description": "A web-based interface for Snapmaker 3-in-1 3D Printer",
-  "homepage": "https://github.com/Snapmaker/Luban",
+  "description": "Luban NG, a community fork of Luban Next and Snapmaker Luban for CNC, laser and 3D printing.",
+  "homepage": "https://github.com/orvus/Luban-NG",
   "author": "Snapmaker Software Team",
   "main": "./dist/Luban/src/server-cli.js",
   "bin": {
-    "luban": "bin/cli"
+    "luban-ng": "bin/cli"
   },
   "workspaces": [
     "packages/luban-print-settings",
@@ -14,7 +15,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git@github.com:Snapmaker/Luban.git"
+    "url": "https://github.com/orvus/Luban-NG.git"
   },
   "license": "AGPL-3.0-or-later",
   "engines": {
@@ -341,8 +342,8 @@
     "commitizen": {
       "path": "./.cz-conventional-changelog.js"
     },
-    "CLIENT_PORT": 8080,
-    "SERVER_PORT": 8000
+    "CLIENT_PORT": 18080,
+    "SERVER_PORT": 18000
   },
   "husky": {
     "hooks": {

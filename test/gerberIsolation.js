@@ -110,14 +110,18 @@ test('a stroked track stays copper and absorbs an overlapping teardrop', (t) => 
     t.end();
 });
 
-test('simple1.gbr becomes copper in millimetres and an isolation svg', (t) => {
-    const file = path.join(__dirname, '../flatcam/tests/gerber_files/simple1.gbr');
+test('pads.gbr becomes copper in millimetres and an isolation svg', (t) => {
+    const file = path.join(__dirname, 'fixtures/ng/pads.gbr');
     const text = fs.readFileSync(file, 'utf8');
     const parsed = parseGerber(text);
     t.ok(parsed.paths.length > 0);
     const imported = importGerber(text);
     t.ok(imported.width > 10 && imported.width < 30, `width=${imported.width}`);
     t.ok(imported.height > 8 && imported.height < 30, `height=${imported.height}`);
+    // Two 2 mm square pads at (1, 1) and (11, 7), plus 5 mm of margin on each side.
+    t.equal(imported.width, 22, '12 mm of copper plus margins');
+    t.equal(imported.height, 18, '8 mm of copper plus margins');
+    t.ok(pointInPaths([6, 4], parsed.paths), 'the track connects the two pads');
     t.ok(imported.svg.includes('fill-rule="nonzero"'));
     t.notOk((imported.warnings || []).some((message) => message.includes('cutting width')));
     t.end();

@@ -5,41 +5,22 @@ import 'core-js';
 // import 'regenerator-runtime/runtime';
 
 import { enable as electronEnable, initialize as electronRemoteMainInitialize } from '@electron/remote/main';
-import * as Sentry from '@sentry/electron/main';
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, protocol, screen, session, shell } from 'electron';
 import Store from 'electron-store';
-import { autoUpdater } from 'electron-updater';
 import fs from 'fs';
-import { debounce } from 'lodash';
 import log from 'loglevel';
-import fetch from 'node-fetch';
 import path from 'path';
 import url from 'url';
 
 import DataStorage from './DataStorage';
 import MenuBuilder, { addRecentFile, cleanAllRecentFiles } from './electron-app/Menu';
+import { configureProfile, requestPreferences } from './electron-app/ngProfile';
 import { configureWindow } from './electron-app/window';
 import pkg from './package.json';
 
-const APP_NAME = 'Luban Next';
+const APP_NAME = pkg.productName;
 
-app.setName(APP_NAME);
-
-Sentry.init({
-    dsn: 'https://cd2af28a126afbc7a8257a75b3b5d0ab@o4508125599563776.ingest.us.sentry.io/4508125605068800',
-    release: pkg.version,
-    // integrations: [new Sentry.Integrations.BrowserTracing()],
-    tracesSampleRate: 1.0,
-    debug: true,
-    beforeSend(event) {
-        log.info('Sentry event::: ', event);
-        // Log the error to the console
-        if (event.exception) {
-            console.error('Captured exception:', event.exception.values[0]);
-        }
-        return event;
-    }
-});
+configureProfile(app);
 
 log.setLevel(log.levels.INFO);
 
@@ -245,114 +226,7 @@ function getBrowserWindowOptions() {
     return Object.assign({}, defaultOptions, windowOptions);
 }
 
-function sendUpdateMessage(text) {
-    mainWindow.webContents.send('message', text);
-}
-
-// handle update issue
-function updateHandle() {
-    const message = {
-        error: 'key-settings_message-error',
-        checking: 'key-settings_message-checking',
-        updateAva: 'key-settings_message-updateAva',
-        updateNotAva: 'key-settings_message-update_not_ava'
-    };
-    // Official document: https://www.electron.build/auto-update.html
-    autoUpdater.autoDownload = false;
-    // Whether to automatically install a downloaded update on app quit. Applicable only on Windows and Linux.
-    autoUpdater.autoInstallOnAppQuit = false;
-
-    autoUpdater.on('error', (err) => {
-        sendUpdateMessage(message.error, err);
-    });
-    // Emitted when checking if an update has started.
-    autoUpdater.on('checking-for-update', () => {
-        sendUpdateMessage(message.checking);
-    });
-
-    // Emitted when there is an available update. The update is downloaded automatically if autoDownload is true.
-    autoUpdater.on('update-available', async (downloadInfo) => {
-        // {
-        //   version: string;
-        //   files: Array<{ url: string; sha512: string; size: number; }>;
-        //   path: string;
-        //   sha512: string;
-        //   releaseDate: string;
-        //   releaseNotes: string;
-        // }
-        log.debug('event: update-available');
-
-        sendUpdateMessage(message.updateAva);
-
-        // Get chinese version of release note for zh-CN locale
-        if (app.getLocale() === 'zh-CN') {
-            if (!downloadInfo.releaseNotes && process.platform !== 'linux') {
-                // for aliyuncs
-                const changelogUrl = `https://snapmaker.oss-cn-beijing.aliyuncs.com/snapmaker.com/download/luban/Snapmaker-Luban-${downloadInfo.version}.changelog.md`;
-                const result = await fetch(changelogUrl,
-                    {
-                        mode: 'cors',
-                        method: 'GET',
-                        headers: {
-                            'Content-Type': 'text/markdown'
-                        }
-                    })
-                    .then((response) => {
-                        response.headers['access-control-allow-origin'] = { value: '*' };
-                        return response.text();
-                    });
-
-                downloadInfo.releaseChangeLog = result;
-                downloadInfo.releaseName = `v${downloadInfo.version}`;
-            }
-        }
-
-        mainWindow.webContents.send('update-available', { ...downloadInfo, prevVersion: app.getVersion() });
-    });
-    // Emitted when there is no available update.
-    autoUpdater.on('update-not-available', () => {
-        sendUpdateMessage(message.updateNotAva);
-    });
-    autoUpdater.on('download-progress', (progressObj) => {
-        mainWindow.setProgressBar(progressObj.percent / 100);
-    });
-    // downloadInfo — for generic and github providers
-    autoUpdater.on('update-downloaded', debounce((downloadInfo) => {
-        ipcMain.on('replaceAppNow', () => {
-            // some code here to handle event
-            try {
-                autoUpdater.quitAndInstall();
-            } catch (err) {
-                log.error('quitAndInstall get err', err);
-            }
-        });
-        mainWindow.webContents.send('is-replacing-app-now', downloadInfo);
-    }), 300);
-    // Emitted when the user agrees to download
-    ipcMain.on('startingDownloadUpdate', () => {
-        mainWindow.webContents.send('download-has-started');
-        autoUpdater.downloadUpdate();
-    });
-    // Emitted when is ready to check for update
-    ipcMain.on('checkForUpdate', async (event, autoUpdateProviderOptions) => {
-        // Set feed URL
-        if (autoUpdateProviderOptions.provider === 'generic') {
-            log.info(`Check for updates, feed URL: ${autoUpdateProviderOptions.url}`);
-            autoUpdater.setFeedURL(autoUpdateProviderOptions);
-        } else {
-            log.info(`Check for updates, provider: ${autoUpdateProviderOptions.provider}`);
-            autoUpdater.setFeedURL(autoUpdateProviderOptions);
-        }
-
-        try {
-            await autoUpdater.checkForUpdates();
-        } catch (e) {
-            log.warn('Check for update failed', e);
-        }
-    });
-    ipcMain.on('updateShouldCheckForUpdate', (event, shouldCheckForUpdate) => {
-        mainWindow.webContents.send('update-should-check-for-update', shouldCheckForUpdate);
-    });
+function registerPathHandlers() {
     ipcMain.on('open-saved-path', (event, savedPath) => {
         shell.openPath(savedPath);
     });
@@ -377,7 +251,7 @@ const startToBegin = (data) => {
     const { address, port } = data;
     configureWindow(mainWindow);
 
-    updateHandle();
+    registerPathHandlers();
 
     loadUrl = `http://${address}:${port}`;
 
@@ -499,7 +373,7 @@ const showMainWindow = async () => {
             });
         }
         // window.webContents.openDevTools();
-        window.loadURL(path.resolve(__dirname, 'app', 'loading.html'))
+        window.loadFile(path.resolve(__dirname, 'app', 'loading.html'))
             .then(() => window.setTitle(`${APP_NAME} ${pkg.version}`))
             .catch(err => {
                 console.log('err', err.message);
@@ -812,4 +686,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'luban', privileges: { standard:
 /**
  * when ready
  */
-app.whenReady().then(showMainWindow);
+app.whenReady().then(() => {
+    requestPreferences(app, dialog, process.argv);
+    return showMainWindow();
+});

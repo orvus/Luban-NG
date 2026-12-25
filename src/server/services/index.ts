@@ -86,8 +86,7 @@ function registerApis(app) {
     app.get(urljoin(settings.route, 'api/checkNewUser'), api.users.checkNewUser);
 
     // Register API routes with authorized access
-    // Version
-    // deprecated?
+    // Legacy software version endpoint, disabled for NG.
     app.get(urljoin(settings.route, 'api/version/latest'), api.version.getLatestVersion);
 
     // Utils

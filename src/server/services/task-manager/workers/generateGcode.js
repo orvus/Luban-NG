@@ -262,7 +262,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     const date = new Date();
     headerGcodes.push(
         ';Header End',
-        `;Luban Next ${settings.version}`,
+        `;Luban NG ${settings.version}`,
         `;${date.toDateString()} ${date.getHours()}:${date.getMinutes()}:${date.getSeconds()}`,
         '',
     );

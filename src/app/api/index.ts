@@ -84,11 +84,6 @@ const convertOneLineTextToSvg = defaultAPIFactory((options) => request.post('/ap
 
 
 //
-// Latest Version
-//
-const getLatestVersion = defaultAPIFactory(() => request.get('/api/version/latest'));
-
-//
 // Utils - Platform
 //
 
@@ -308,9 +303,6 @@ const getSvgShapeList = defaultAPIFactory((options) => request.get('/api/svg-sha
 const getSvgShapeLabelList = defaultAPIFactory((options) => request.get('/api/svg-shape-label/list').query(options));
 
 export default {
-    // version
-    getLatestVersion,
-
     // user info
     getUserInfo,
 

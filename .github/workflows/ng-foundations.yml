@@ -1,0 +1,86 @@
+name: Luban NG - Fondations Windows
+on:
+  push:
+    branches: [feat/00abc-fondations]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ng-foundations-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    name: Windows x64, Electron et tests hors machine
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      # Submodules have independent attributes. Preserve their LF endings too.
+      - name: Conserver les fins de ligne originales sur le runner jetable
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.19.6'
+      - name: Préparer Git Bash et npm
+        run: |
+          echo "$(cygpath -w /usr/bin)" >> "$GITHUB_PATH"
+          python -m pip install "setuptools<81"
+          npm install --global npm@9.9.4 --no-fund --no-audit
+          git submodule status --recursive
+      - name: Installer les versions verrouillées et reconstruire les modules natifs
+        id: install
+        run: |
+          node -v
+          npm -v
+          npm ci --no-fund --no-audit
+          npm run build:platform
+      - name: Vérifier les révisions, les binaires et le port factice
+        if: '!cancelled()'
+        run: python -B scripts/doctor.py
+      - name: Tester le diagnostic dans des clones temporaires
+        if: '!cancelled()'
+        run: python -B -m unittest discover -s tools/tests -p test_doctor.py -v
+      - name: Exécuter tous les tests Tape
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: npm test
+      - name: Vérifier le code et les styles
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: npm run lint
+      - name: Compiler l’application
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        id: compile
+        run: |
+          npm run build
+          test -s dist/Luban/src/main.js
+          test -s dist/Luban/src/server-cli.js
+          test -s dist/Luban/src/server/index.js
+          test -s dist/Luban/src/server/Pool.worker.js
+          test -s dist/Luban/src/electron-app/ngProfile.js
+          test -s dist/Luban/src/app/index.html
+      - name: Préparer un installateur local éphémère sans publication
+        if: success() && steps.compile.outcome == 'success'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          bash build/electron-builder.sh --win --x64
+      - name: Installer et désinstaller avec des profils témoins sur le runner jetable
+        shell: pwsh
+        env:
+          NG_RUNNER: ${{ runner.environment }}
+        run: ./scripts/check-coexistence.ps1

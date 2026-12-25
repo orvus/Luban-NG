@@ -20,13 +20,31 @@ test('MarlinLineParserResultPosition', (t) => {
             x: '1.529',
             y: '-5.440',
             z: '0.00',
-            e: '0.00'
+            e: '0.00',
+            isFourAxis: false
         });
         t.end();
     });
 
     const line = 'X:1.529 Y:-5.440 Z:0.00 E:0.00 Count X:0 Y:0 Z:0';
     marlin.parse(line);
+});
+
+test('Marlin position frames distinguish absent B, B zero and negative B', (t) => {
+    const marlin = new Marlin();
+    const frames = [];
+    marlin.on('pos', ({ pos }) => frames.push(pos));
+    for (const axis of ['', 'B:0.00 ', 'B:-45.25 ', '']) {
+        marlin.parse(`X:1 Y:2 Z:3 ${axis}Count X:0 Y:0 Z:0`);
+    }
+    const xyz = { x: '1', y: '2', z: '3' };
+    t.deepEqual(frames, [
+        { ...xyz, isFourAxis: false },
+        { ...xyz, b: '0.00', isFourAxis: true },
+        { ...xyz, b: '-45.25', isFourAxis: true },
+        { ...xyz, isFourAxis: false }
+    ], 'each reply reports only its own axes and preserves B precision');
+    t.end();
 });
 
 test('MarlinLineParserResultOk', (t) => {

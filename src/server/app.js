@@ -268,7 +268,7 @@ const createApplication = () => {
         return {
             webroot: webroot,
             lang: lng,
-            title: `Luban Next ${settings.version}`,
+            title: `Luban NG ${settings.version}`,
             loading: t('loading')
         };
     }));

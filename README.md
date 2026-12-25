@@ -8,7 +8,7 @@ Luban NG est un fork communautaire de [Luban Next](https://github.com/JPaulMora/
 
 ## État du projet
 
-Le dépôt démarre sur la [révision 96aba0f de Luban Next](https://github.com/JPaulMora/Luban-Next/tree/96aba0f5fdb2359172893a57cf56d96e2f147f1f). Les premières contributions NG mettent en place le plan, les outils de développement et les vérifications. Les fonctions proposées dans les fiches restent à réaliser et à valider. Les binaires, l’identité de l’application et ses canaux de mise à jour restent ceux de la base tant que les tâches 00C et 00D ne sont pas livrées.
+Le dépôt démarre sur la [révision 96aba0f de Luban Next](https://github.com/JPaulMora/Luban-Next/tree/96aba0f5fdb2359172893a57cf56d96e2f147f1f). Les premières modifications isolent [le profil et les mises à jour de Luban NG](docs/identite-ng.md). La [recette des fondations](docs/validation-00abc.md) indique ce qui a été testé, les limites et les contrôles restant à effectuer. Le [corpus de référence](docs/regression-00b.md) couvre la CNC et le laser à plat et en rotatif. Les autres évolutions sont suivies dans le catalogue. Aucun installateur NG n’est distribué par ces contrôles.
 
 | Besoin | Où commencer |
 | --- | --- |
