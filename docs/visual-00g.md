@@ -61,3 +61,22 @@ La recette a révélé deux obstacles à la reprise. Chromium ignore le corps d�
 La présence de barres de défilement dans la petite fenêtre reste visible, notamment pour accéder aux options inférieures. Cette recette ciblée ne garantit pas la visibilité de chaque commande de l’application. Les interactions avec des objets verrouillés, l’annulation et le rétablissement des éditions, la reprise après arrêt complet du processus et le rendu GPU sur Windows restent à vérifier séparément.
 
 **Point à examiner.** Lors de [la reprise CNC à plat](media/00g/00g-reprise-cnc.png), l’application signale en anglais une remise à l’échelle de l’objet. La présence de l’objet et des deux parcours ne garantit donc pas la conservation des cotes. La capture conserve ce message transitoire pour la revue. Les comparaisons peuvent signaler une différence s’il disparaît entre deux captures.
+
+## Mesures complémentaires sur la révision ad2ae3f
+
+Deux passages sous Electron 15.5.7, en français et rendu logiciel Linux, ont couvert les quatre projets à 1 440 × 900 et 1 024 × 720. La référence locale, avant commit, était identifiée par `bafc738c67c3-dirty`. La comparaison avec [ad2ae3f](https://github.com/orvus/Luban-NG/commit/ad2ae3ff9151e760546d3a83585b843a83803412) utilise une copie du pilote qui relève aussi les dimensions dans le magasin de l’éditeur. Aucun changement de référence.
+
+Les 42 contrôles de présence et de lisibilité ciblés passent. Le comparateur d’images a renvoyé le code 1. Sur 41 vues, aucun pixel ne dépasse le seuil par canal. Sur la vue de traitement CNC rotative à 1 440 × 900, 30 552 pixels le dépassent, soit environ 2,36 % de la vue. La colonne droite se décale horizontalement. L’avertissement du mode rotatif et les deux outils restent visibles. Le déclencheur du décalage reste à isoler. Voir [les mesures](media/00g/mesures.md), [la référence](media/00g/rotatif-reference.png), [la seconde capture](media/00g/rotatif-controle.png) et [l’écart](media/00g/rotatif-ecart.png).
+
+### Dimensions du SVG
+
+Pour reproduire, ouvrir un nouveau projet par atelier et par mode, valider le brut proposé et importer `plate.svg` du corpus 00B après remplacement de la couleur rouge par la couleur bleue du premier contour. Lire `sourceWidth`, `sourceHeight` et les propriétés `transformation.width` et `transformation.height` du premier modèle. Relever aussi `coordinateSize` et `projectFileOversize`. Répéter après reprise puis ouverture du fichier natif.
+
+| Atelier | Source en mm | Après import en mm | Après reprise | Après réouverture |
+| --- | --- | --- | --- | --- |
+| Laser et CNC à plat | 25,4 × 10 | 30 × 11,811 | Identique à l’import | Identique à l’import |
+| Laser et CNC en rotatif | 25,4 × 10 | 90 × 35,433 | Identique à l’import | Identique à l’import |
+
+Dans les quatre cas, l’identifiant du modèle, la position X/Y, la rotation Z et les échelles X/Y sont également restés identiques entre ces trois étapes. Le changement de largeur se produit dès l’import. La fonction `sizeModel` de [l’éditeur](../src/app/flux/editor/index.ts) relève les petites dimensions à un minimum de 30 à plat et de 90 en rotatif pour ce SVG. Ce comportement préexistant est à traiter en [04A](tasks/04a-importer-les-svg-a-leurs-dimensions-reelles.md). Vérifier les cotes dans l’éditeur avant tout usage. Ces mesures concernent les modèles dans le logiciel, sans calcul de trajectoire ni pièce physique.
+
+L’[alerte CNC à plat](media/00g/00g-reprise-cnc.png) résulte d’une autre comparaison. Dans cet essai, la zone `coordinateSize` de départ vaut 400 × 400 × 10. À la reprise, le [chargement du projet](../src/app/flux/project/index.ts) la remplace par la taille logicielle courante de 320 × 350 × 325 et active `projectFileOversize`. Le modèle conserve les cotes relevées après import. Les deux autres dimensions des bruts cylindriques sont restées inchangées. Ces valeurs du banc ne représentent pas des courses utiles validées pour un montage réel.

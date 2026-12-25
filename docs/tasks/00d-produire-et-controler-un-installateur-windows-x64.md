@@ -20,7 +20,7 @@ Obtenir un exécutable identifiable et testable à partir d’une révision pré
 
 ## Critères d’acceptation
 
-- [ ] Le paquet d’essai reste un artefact de compilation disponible pour le testeur. Le processus ne crée ni tag ni release.
+- [x] Le paquet d’essai reste un artefact de compilation disponible pour le testeur. Le processus ne crée ni tag ni release.
 - [ ] Une machine Windows de test ouvre les quatre projets synthétiques sans périphérique branché. L’état de signature du paquet est explicite.
 
 ## Tests et recette
@@ -34,7 +34,7 @@ Une compilation Linux ne constitue pas un essai d’installation sous Windows. I
 
 ## Recette et preuves
 
-[Essai Windows x64](../test-windows.md)
+[Essai Windows x64](../test-windows.md) · [Résultats de la CI](../ci-ng.md)
 
 ## Points d’entrée
 
