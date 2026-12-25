@@ -1,6 +1,6 @@
 # 03E — Mesurer distances, angles, diamètres et entraxes
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -20,8 +20,8 @@ Vérifier directement dans l’éditeur les cotes d’une pièce, les perçages 
 
 ## Critères d’acceptation
 
-- [ ] Une diagonale de 30 × 40 mm affiche 50 mm. Deux perçages de 6 mm espacés de 20 mm entre centres donnent un entraxe de 20 mm à tous les niveaux de zoom.
-- [ ] Les cotes enregistrées suivent les transformations et ne produisent aucun parcours. Une ellipse ne reçoit pas un diamètre circulaire unique.
+- [x] Une diagonale de 30 × 40 mm affiche 50 mm. Deux perçages de 6 mm espacés de 20 mm entre centres donnent un entraxe de 20 mm à tous les niveaux de zoom.
+- [x] Les cotes enregistrées suivent les transformations et ne produisent aucun parcours. Une ellipse ne reçoit pas un diamètre circulaire unique.
 
 ## Tests et recette
 
@@ -31,6 +31,12 @@ Vérifier directement dans l’éditeur les cotes d’une pièce, les perçages 
 ## Point de vigilance
 
 Une mesure à l’écran dépend du zoom et de la densité de pixels. Calculer dans le repère physique du modèle et n’arrondir que l’affichage.
+
+## Vérification de la branche
+
+[Recette, captures et limites des contrôles 04A et 03E](../validation-04a-03e.md)
+
+Les essais ciblés et les composants isolés sous Electron ont été vérifiés. La réouverture des archives et la comparaison finale des exports dans l’application complète restent à contrôler.
 
 ## Points d’entrée
 

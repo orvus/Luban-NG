@@ -74,7 +74,7 @@ P0 couvre les fondations et contrôles prioritaires. P1 couvre les fonctions de 
 | [03B](03b-piloter-les-operations-independamment-des-calques.md) | Piloter les opérations indépendamment des calques | P1 | À faire | [03A](03a-organiser-le-dessin-en-calques-nommes.md) |
 | [03C](03c-rendre-lhistorique-et-les-commandes-annuler-et-retablir-fiables.md) | Rendre l’historique et les commandes Annuler et Rétablir fiables | P1 | À faire | [03A](03a-organiser-le-dessin-en-calques-nommes.md), [03B](03b-piloter-les-operations-independamment-des-calques.md) |
 | [03D](03d-securiser-la-sauvegarde-automatique-et-la-restauration.md) | Sécuriser la sauvegarde automatique et la restauration | P1 | À faire | [03B](03b-piloter-les-operations-independamment-des-calques.md), [03C](03c-rendre-lhistorique-et-les-commandes-annuler-et-retablir-fiables.md) |
-| [03E](03e-mesurer-distances-angles-diametres-et-entraxes.md) | Mesurer distances, angles, diamètres et entraxes | P1 | À faire | [03A](03a-organiser-le-dessin-en-calques-nommes.md) |
+| [03E](03e-mesurer-distances-angles-diametres-et-entraxes.md) | Mesurer distances, angles, diamètres et entraxes | P1 | En revue | [03A](03a-organiser-le-dessin-en-calques-nommes.md) |
 | [03F](03f-positionner-les-objets-par-cotes-et-par-alignement.md) | Positionner les objets par cotes et par alignement | P1 | À faire | [03A](03a-organiser-le-dessin-en-calques-nommes.md), [03C](03c-rendre-lhistorique-et-les-commandes-annuler-et-retablir-fiables.md), [03E](03e-mesurer-distances-angles-diametres-et-entraxes.md) |
 
 <a id="lot-04"></a>
@@ -83,7 +83,7 @@ P0 couvre les fondations et contrôles prioritaires. P1 couvre les fonctions de 
 
 | ID | Tâche | Priorité | État | Prérequis |
 | --- | --- | --- | --- | --- |
-| [04A](04a-importer-les-svg-a-leurs-dimensions-reelles.md) | Importer les SVG à leurs dimensions réelles | P1 | À faire | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md), [03A](03a-organiser-le-dessin-en-calques-nommes.md) |
+| [04A](04a-importer-les-svg-a-leurs-dimensions-reelles.md) | Importer les SVG à leurs dimensions réelles | P1 | En revue | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md), [03A](03a-organiser-le-dessin-en-calques-nommes.md) |
 | [04B](04b-respecter-les-unites-et-les-calques-des-fichiers-dxf.md) | Respecter les unités et les calques des fichiers DXF | P1 | À faire | [04A](04a-importer-les-svg-a-leurs-dimensions-reelles.md) |
 | [04C](04c-diagnostiquer-les-defauts-des-contours.md) | Diagnostiquer les défauts des contours | P1 | À faire | [04A](04a-importer-les-svg-a-leurs-dimensions-reelles.md), [04B](04b-respecter-les-unites-et-les-calques-des-fichiers-dxf.md) |
 | [04D](04d-reparer-les-traces-avec-un-apercu-avant-validation.md) | Réparer les tracés avec un aperçu avant validation | P1 | À faire | [04C](04c-diagnostiquer-les-defauts-des-contours.md) |

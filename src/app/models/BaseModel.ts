@@ -59,6 +59,7 @@ export type TMode = typeof PROCESS_MODE_BW
     | typeof PROCESS_MODE_MESH
 
 export type ModelInfo = {
+    snapGeometry?: import('../lib/measurements').SnapGeometry,
     modelID?: string,
     parentModelID?: string,
     limitSize?: number,

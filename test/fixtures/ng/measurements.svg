@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+    width="100mm" height="60mm" viewBox="0 0 100 60">
+    <g id="holes" inkscape:groupmode="layer" inkscape:label="Perçages" fill="none" stroke="#2266bb" stroke-width="0.35">
+        <g transform="translate(40 30) rotate(90)">
+            <circle id="left" cx="0" cy="0" r="3"/>
+            <g transform="translate(0 -20) scale(1 -1)">
+                <circle id="right" cx="0" cy="0" r="3"/>
+            </g>
+        </g>
+        <rect x="20" y="10" width="60" height="40"/>
+    </g>
+    <g id="draft" inkscape:label="Brouillon" style="display:none"><path d="M0 0L100 60"/></g>
+    <use href="#missing"/>
+</svg>

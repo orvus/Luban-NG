@@ -43,6 +43,7 @@ import {
 import CompoundOperation from '../../core/CompoundOperation';
 import OperationHistory from '../../core/OperationHistory';
 import log from '../../lib/log';
+import type { Annotations } from '../../lib/measurements';
 import { drawingLayerOf, drawingToolsDisabled, editDrawingLayers, LayerChange, selectableLayerObjects } from '../../lib/drawing-layers';
 import { moveToInsertPosition } from '../../lib/object-order';
 import ProgressStatesManager, { PROCESS_STAGE, STEP_STAGE } from '../../lib/manager/ProgressManager';
@@ -59,6 +60,7 @@ import { NS } from '../../ui/SVGEditor/lib/namespaces';
 import ModelLoader from '../../ui/widgets/PrintingVisualizer/ModelLoader';
 import AddOperation2D from '../operation-history/AddOperation2D';
 import DeleteOperation2D from '../operation-history/DeleteOperation2D';
+import AnnotationsOperation from '../operation-history/AnnotationsOperation';
 import DrawingLayersOperation from '../operation-history/DrawingLayersOperation';
 import DrawDelete from '../operation-history/DrawDelete';
 import DrawLine from '../operation-history/DrawLine';
@@ -86,6 +88,7 @@ import UpdateHrefOperation2D from '../operation-history/UpdateHrefOperation2D';
 import { toast } from '../../ui/components/Toast';
 import { makeSceneToast } from '../../ui/views/toasts/SceneToast';
 import AddMaterialTestGenerate from '../operation-history/AddMaterialTestGenerate';
+import askSvgImport from '../../ui/pages/CncLaserShared/SvgImportDialog';
 import askSvgColorImport from '../../ui/pages/laser-main/svgImportPopup';
 import { getModelColorPalette } from '../../toolpaths/utils';
 import i18n from '../../lib/i18n';
@@ -689,10 +692,11 @@ export const actions = {
      * 1. Upload image to backend
      * 2. Create Mold from image information
      */
-    uploadImage: (headType, file, mode, onError, isLimit = true, fileInfo) => (dispatch, getState) => {
+    uploadImage: (headType, file, mode, onError, isLimit = true, fileInfo) => async (dispatch, getState) => {
         const { materials, progressStatesManager } = getState()[headType];
         const formData = new FormData();
         formData.append('image', file);
+        formData.append('svgImport', 'physical');
         formData.append('isRotate', materials.isRotate);
 
         const startUploadProgress = () => {
@@ -706,8 +710,22 @@ export const actions = {
         };
 
         const importImage = async ({
-            sourceWidth, sourceHeight, originalName, uploadName, colorPalette, warnings, svgNodeName, finestGap
+            sourceWidth, sourceHeight, originalName, uploadName, colorPalette, warnings, svgNodeName, finestGap, svgImport, snapGeometry
         }) => {
+            let placement = {};
+            if (svgImport) {
+                const { coordinateSize, coordinateMode } = getState()[headType];
+                const { size } = getState().machine;
+                const area = materials.isRotate ? coordinateSize : {
+                    x: Math.min(size.x, coordinateSize.x),
+                    y: Math.min(size.y, coordinateSize.y)
+                };
+                const transformation = await askSvgImport(svgImport, {
+                    size: area, origin: coordinateMode.setting.sizeMultiplyFactor, rotary: materials.isRotate
+                }, originalName);
+                if (!transformation) return;
+                placement = { transformation, sourceType: SOURCE_TYPE.SVG, snapGeometry };
+            }
             let processByColor = false;
             if (
                 headType === HEAD_LASER
@@ -730,6 +748,7 @@ export const actions = {
                             sourceHeight,
                             mode,
                             colorPalette,
+                            placement,
                             isLimit
                         })
                     );
@@ -744,6 +763,7 @@ export const actions = {
 
             await dispatch(
                 actions.generateModel(headType, {
+                    ...placement,
                     originalName,
                     uploadName,
                     sourceWidth,
@@ -764,54 +784,30 @@ export const actions = {
             }
         };
 
-        if (fileInfo) {
-            const { sourceWidth, sourceHeight, originalName, uploadName, colorPalette, warnings, svgNodeName, finestGap } = fileInfo;
-            importImage({
-                sourceWidth,
-                sourceHeight,
-                originalName,
-                uploadName,
-                colorPalette,
-                warnings,
-                svgNodeName,
-                finestGap
-            });
-        } else {
-            api.uploadImage(formData)
-                .then(async (res) => {
-                    const { sourceWidth, sourceHeight, originalName, uploadName, colorPalette, warnings, svgNodeName, finestGap } = res.body;
-                    await importImage({
-                        sourceWidth,
-                        sourceHeight,
-                        originalName,
-                        uploadName,
-                        colorPalette,
-                        warnings,
-                        svgNodeName,
-                        finestGap
-                    });
+        try {
+            const info = fileInfo || (await api.uploadImage(formData)).body;
+            await importImage(info);
+        } catch (err) {
+            log.error(err);
+            onError && onError(err);
+            dispatch(
+                actions.updateState(headType, {
+                    stage: STEP_STAGE.CNC_LASER_UPLOAD_IMAGE_FAILED,
+                    progress: 1
                 })
-                .catch(err => {
-                    log.error(err);
-                    onError && onError(err);
-                    dispatch(
-                        actions.updateState(headType, {
-                            stage: STEP_STAGE.CNC_LASER_UPLOAD_IMAGE_FAILED,
-                            progress: 1
-                        })
-                    );
-                    progressStatesManager.finishProgress(false);
-                });
+            );
+            progressStatesManager.finishProgress(false);
         }
     },
 
     importSvgColorLayers: (
         headType,
-        { originalName, uploadName, sourceWidth, sourceHeight, mode, colorPalette, isLimit = true }
+        { originalName, uploadName, sourceWidth, sourceHeight, mode, colorPalette, placement = {}, isLimit = true }
     ) => async (dispatch, getState) => {
         const { autoPreviewEnabled, displayedType } = getState()[headType];
         const splitRes = await api.splitSvgByColor({
             uploadName,
+            snapGeometry: 'transformation' in placement,
             colorPalette
         });
         const layers = splitRes && splitRes.body && splitRes.body.layers;
@@ -828,6 +824,8 @@ export const actions = {
             const layerName = `${baseName} ${label} ${layer.hex}`;
             await dispatch(
                 actions.generateModel(headType, {
+                    ...placement,
+                    snapGeometry: layer.snapGeometry,
                     originalName: layerName,
                     uploadName: layer.uploadName,
                     sourceWidth: layer.sourceWidth || sourceWidth,
@@ -1004,7 +1002,7 @@ export const actions = {
         headType,
         {
             originalName, uploadName, sourceWidth, sourceHeight, mode, sourceType,
-            config, gcodeConfig, transformation, modelID, zIndex, isLimit, loadFrom, processImageName, visible, locked
+            config, gcodeConfig, transformation, modelID, zIndex, isLimit, loadFrom, processImageName, visible, locked, snapGeometry
         }
     ) => async (dispatch, getState) => {
         const { size, promptDamageModel } = getState().machine;
@@ -1110,6 +1108,7 @@ export const actions = {
 
         const options = {
             modelID,
+            snapGeometry,
             limitSize: size,
             headType,
             sourceType,
@@ -1923,6 +1922,17 @@ export const actions = {
         if (selection.length) {
             dispatch(actions.selectModels(headType, selection));
         }
+    },
+
+    changeAnnotations: (headType: HeadType, next: Annotations) => (dispatch, getState) => {
+        const editor = getState()[headType];
+        if (drawingToolsDisabled(getState().project.general.opening, editor)) return;
+        const operation = new AnnotationsOperation(editor.modelGroup, next);
+        operation.redo();
+        const operations = new CompoundOperation();
+        operations.push(operation);
+        dispatch(operationHistoryActions.setOperations(headType, operations));
+        dispatch(baseActions.render(headType));
     },
 
     changeDrawingLayers: (headType: HeadType, change: LayerChange) => (dispatch, getState) => {

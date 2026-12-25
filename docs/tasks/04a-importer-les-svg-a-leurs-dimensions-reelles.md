@@ -1,6 +1,6 @@
 # 04A — Importer les SVG à leurs dimensions réelles
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -20,8 +20,8 @@ Retrouver dans les deux ateliers les dimensions du dessin d’origine, y compris
 
 ## Critères d’acceptation
 
-- [ ] Un segment de 96 pixels CSS sans autre transformation mesure 25,4 mm à 0,01 mm près. Une page de 100 mm reste à cette taille après réouverture.
-- [ ] Les dimensions ambiguës ou hors zone déclenchent un choix explicite sans réduction automatique.
+- [x] Un segment de 96 pixels CSS sans autre transformation mesure 25,4 mm à 0,01 mm près. Une page de 100 mm reste à cette taille après réouverture.
+- [x] Les dimensions ambiguës ou hors zone déclenchent un choix explicite sans réduction automatique.
 
 ## Tests et recette
 
@@ -31,6 +31,12 @@ Retrouver dans les deux ateliers les dimensions du dessin d’origine, y compris
 ## Point de vigilance
 
 Éviter les doubles conversions entre le parseur, l’éditeur et la génération de parcours en fixant un seul point de conversion.
+
+## Vérification de la branche
+
+[Recette, captures et limites des contrôles 04A et 03E](../validation-04a-03e.md)
+
+Les essais ciblés et les composants isolés sous Electron ont été vérifiés. La réouverture des archives et la comparaison finale des exports dans l’application complète restent à contrôler.
 
 ## Points d’entrée
 

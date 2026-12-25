@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import { PREDEFINED_SHORTCUT_ACTIONS, ShortcutHandlerPriority, ShortcutManager } from '../../lib/shortcut';
 import styles from './styles.styl';
 import { SVG_EVENT_CONTEXTMENU } from './constants';
+import MeasurementOverlay from './MeasurementOverlay';
 import SVGCanvas from './SVGCanvas';
 import SVGLeftBar from './SVGLeftBar';
 import { Materials, Origin, Workpiece } from '../../constants/coordinate';
@@ -390,6 +391,9 @@ const SVGEditor = forwardRef<SVGEditorHandle, SVGEditorProps>((props, ref) => {
                             onBoxSelect={props.editorActions.onBoxSelect}
                             setMode={changeCanvasMode}
                         />
+                        {props.editable && (props.headType === 'cnc' || props.headType === 'laser') && (
+                            <MeasurementOverlay headType={props.headType} size={props.size as { x: number; y: number }} />
+                        )}
                     </div>
                     <SVGLeftBar
                         ref={leftBarRef}
