@@ -1,9 +1,6 @@
 import { test } from 'tape';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 const { currentMount, reviseProfile } = require('../src/app/machines/a350-profile');
 const { machineTravel, projectReach, affectedOperations, exceedsSpan } = require('../src/app/machines/a350-reach');
 const { highPower200WCNCToolHead, highPower10WLaserToolHead } = require('../src/app/machines/snapmaker-2-toolheads');

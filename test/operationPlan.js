@@ -5,10 +5,7 @@ import path from 'path';
 import { test } from 'tape';
 import RotaryPath from '../src/server/lib/ToolPath/XToBToolPath';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 
 // Isolate the browser-only ThreeModel imports and worker IPC, leaving the real
 // operation group, drawing data, history, motion commands and exporter intact.

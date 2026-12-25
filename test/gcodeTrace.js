@@ -3,7 +3,7 @@ import { test } from 'tape';
 import { parseLine } from '../src/shared/lib/gcodeParser';
 import Interpreter from '../src/shared/lib/gcodeInterpreter';
 
-require('ts-node').register({ transpileOnly: true, compilerOptions: { module: 'commonjs', esModuleInterop: true } });
+require('./fixtures/ng/register-typescript');
 const { GcodeTrace, readGcode, readGcodeStream } = require('../src/shared/lib/gcodeTrace');
 
 const start = { position: { X: 0, Y: 0, Z: 0, B: 0 } };

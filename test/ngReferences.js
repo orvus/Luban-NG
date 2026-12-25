@@ -14,10 +14,7 @@ import RotaryPath from '../src/server/lib/ToolPath/XToBToolPath';
 import Relief from '../src/server/lib/ToolPathGenerator/CncReliefToolPathGenerator';
 import projects from './fixtures/ng/projects.json';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 
 const Marlin = require('../src/server/controllers/Marlin/Marlin').default;
 const { readGcode } = require('../src/shared/lib/gcodeTrace');

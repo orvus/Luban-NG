@@ -2,10 +2,7 @@ import Module from 'module';
 import { test } from 'tape';
 import profiles from './fixtures/ng/profiles.json';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 
 const {
     catalogueReferences, currentMount, isIncomplete, matchesMount, profileSettings,

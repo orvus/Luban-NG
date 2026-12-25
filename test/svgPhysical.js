@@ -5,7 +5,7 @@ import { test } from 'tape';
 import SVGParser from '../src/shared/lib/SVGParser';
 import { importPhysicalSvg, normalizePhysicalSvg } from '../src/shared/lib/SVGParser/physical';
 
-require('ts-node').register({ transpileOnly: true, compilerOptions: { module: 'commonjs', esModuleInterop: true } });
+require('./fixtures/ng/register-typescript');
 const { planSvgImport } = require('../src/app/lib/svgPlacement');
 
 async function parse(text) {

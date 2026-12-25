@@ -2,10 +2,7 @@ import { test } from 'tape';
 import SVGParser from '../src/shared/lib/SVGParser';
 import { createPreviewBudget, previewGrid } from '../src/server/lib/ToolPathGenerator/cncPreviewGrid';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 const Generator = require('../src/server/lib/ToolPathGenerator/CncToolPathGenerator').default;
 const GcodeGenerator = require('../src/server/lib/GcodeGenerator/GcodeGenerator').default;
 

@@ -7,10 +7,7 @@ import { archiveApi } from './fixtures/ng/archiveApi';
 import audit from '../scripts/visual/audit.cjs';
 import { compare, checkReference, review } from '../scripts/visual/compare.cjs';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 
 test('00G | contrôler les boutons et les alertes en fenêtre étroite', (t) => {
     const rect = { width: 120, height: 32, left: 80, top: 50, right: 200, bottom: 82 };

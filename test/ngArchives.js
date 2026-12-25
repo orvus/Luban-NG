@@ -8,10 +8,7 @@ import projects from './fixtures/ng/projects.json';
 import relief from './fixtures/ng/relief.json';
 import { version } from '../src/package.json';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 const { highPower10WLaserToolHead, highPower200WCNCToolHead } = require('../src/app/machines/snapmaker-2-toolheads');
 
 function sourceData(source) {

@@ -4,7 +4,7 @@ import { test } from 'tape';
 import SVGParser from '../src/shared/lib/SVGParser';
 import { collectSnapGeometry, normalizePhysicalSvg } from '../src/shared/lib/SVGParser/physical';
 
-require('ts-node').register({ transpileOnly: true, compilerOptions: { module: 'commonjs', esModuleInterop: true } });
+require('./fixtures/ng/register-typescript');
 
 const { sceneFor, snap, measure, readAnnotations } = require('../src/app/lib/measurements');
 const AnnotationsOperation = require('../src/app/flux/operation-history/AnnotationsOperation').default;

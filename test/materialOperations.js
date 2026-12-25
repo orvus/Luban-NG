@@ -1,10 +1,7 @@
 import Module from 'module';
 import { test } from 'tape';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 
 const { emptyLot, setRestriction } = require('../src/app/lib/material-lots');
 const { conflictsWithLot, excludedOperations, identifiedOperation } = require('../src/app/lib/material-operations');
@@ -22,7 +19,7 @@ function setup() {
             modelGroup: {},
             toolPathGroup: {
                 getToolPaths: () => [pocket],
-                getToolPath: () => pocket,
+                getToolPath: id => ({ ...pocket, visible: id !== 'disabled' }),
                 computeReferenceBox: () => {},
                 checkoutToolPathStatus: () => {}
             }
@@ -89,7 +86,7 @@ test('05A | changing, previewing and exporting an excluded pocket stop before ca
     state.cnc.gcodeFile = { name: 'previous.cnc' };
     dispatch(processActions.saveToolPath('cnc', pocket));
     dispatch(processActions.duplicateOperation('cnc', 'pocket', 'Copy'));
-    dispatch(processActions.updateToolPath('cnc', 'pocket', { visible: true }));
+    dispatch(processActions.updateToolPath('cnc', 'disabled', { visible: true }));
     dispatch(processActions.preview('cnc'));
     t.equal(state.cnc.gcodeFile, null);
     t.ok(state.cnc.needToPreview);

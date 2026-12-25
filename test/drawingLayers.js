@@ -1,9 +1,6 @@
 import { test } from 'tape';
 
-require('ts-node').register({
-    transpileOnly: true,
-    compilerOptions: { module: 'commonjs', esModuleInterop: true }
-});
+require('./fixtures/ng/register-typescript');
 
 const {
     BASE_LAYER, drawingLayerOf, drawingToolsDisabled, editDrawingLayers, initialDrawingLayers, layerEditable,
