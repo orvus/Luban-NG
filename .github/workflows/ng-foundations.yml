@@ -1,29 +1,32 @@
-name: Luban NG - Fondations Windows
+name: Luban NG - Application Windows
 on:
+  pull_request:
   push:
-    branches: [feat/00abc-fondations]
+    branches: [feat/00defg-outillage]
     paths-ignore:
       - 'docs/**'
       - '**.md'
   workflow_dispatch:
+    inputs:
+      installer:
+        description: Tester et conserver le paquet x64 non signé pendant 7 jours
+        type: boolean
+        default: false
 permissions:
   contents: read
-concurrency:
-  group: ng-foundations-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   windows:
     name: Windows x64, Electron et tests hors machine
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 55
     defaults:
       run:
         shell: bash
     env:
       PYTHONUTF8: '1'
       NODE_OPTIONS: --max-old-space-size=6144
+      NG_INSTALLER: ${{ (github.event_name == 'workflow_dispatch' && inputs.installer) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[windows-test]')) }}
     steps:
-      # Submodules have independent attributes. Preserve their LF endings too.
       - name: Conserver les fins de ligne originales sur le runner jetable
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -41,46 +44,54 @@ jobs:
           echo "$(cygpath -w /usr/bin)" >> "$GITHUB_PATH"
           python -m pip install "setuptools<81"
           npm install --global npm@9.9.4 --no-fund --no-audit
-          git submodule status --recursive
+          python scripts/ci_report.py modules git submodule status --recursive
       - name: Installer les versions verrouillées et reconstruire les modules natifs
-        id: install
         run: |
-          node -v
-          npm -v
-          npm ci --no-fund --no-audit
-          npm run build:platform
-      - name: Vérifier les révisions, les binaires et le port factice
-        if: '!cancelled()'
-        run: python -B scripts/doctor.py
-      - name: Tester le diagnostic dans des clones temporaires
-        if: '!cancelled()'
-        run: python -B -m unittest discover -s tools/tests -p test_doctor.py -v
-      - name: Exécuter tous les tests Tape
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: npm test
-      - name: Vérifier le code et les styles
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: npm run lint
+          python scripts/ci_report.py install npm ci --no-fund --no-audit
+          python scripts/ci_report.py platform npm run build:platform
+      - name: Vérifier les révisions, binaires et port factice
+        run: |
+          python scripts/ci_report.py doctor python -B scripts/doctor.py
+          python scripts/ci_report.py clones python -B -m unittest discover -s tools/tests -p test_doctor.py -v
+      - name: Tests Tape et quatre projets natifs
+        env:
+          NG_SAMPLE_DIR: .luban-ng/ci/test/projects
+        run: python scripts/ci_report.py tests npm test
+      - name: Code et styles
+        run: python scripts/ci_report.py lint npm run lint
       - name: Compiler l’application
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        id: compile
         run: |
-          npm run build
-          test -s dist/Luban/src/main.js
-          test -s dist/Luban/src/server-cli.js
-          test -s dist/Luban/src/server/index.js
-          test -s dist/Luban/src/server/Pool.worker.js
-          test -s dist/Luban/src/electron-app/ngProfile.js
-          test -s dist/Luban/src/app/index.html
-      - name: Préparer un installateur local éphémère sans publication
-        if: success() && steps.compile.outcome == 'success'
+          python scripts/ci_report.py build npm run build
+          for file in main.js server-cli.js server/index.js server/Pool.worker.js electron-app/ngProfile.js app/index.html; do
+            test -s "dist/Luban/src/$file" || { echo "Fichier absent $file"; exit 1; }
+          done
+      - name: Préparer un installateur d’essai sans publication
+        if: github.event_name != 'pull_request' && env.NG_INSTALLER == 'true'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           export PATH="$PWD/node_modules/.bin:$PATH"
-          bash build/electron-builder.sh --win --x64
-      - name: Installer et désinstaller avec des profils témoins sur le runner jetable
-        shell: pwsh
+          python scripts/ci_report.py prepare python scripts/delivery.py prepare
+          python scripts/ci_report.py package "$(cygpath -w /usr/bin/bash.exe)" build/electron-builder.sh --win --x64
+          python scripts/ci_report.py notices python scripts/delivery.py collect
+      - name: Installer, contrôler et désinstaller sur le runner jetable
+        if: github.event_name != 'pull_request' && env.NG_INSTALLER == 'true'
         env:
           NG_RUNNER: ${{ runner.environment }}
-        run: ./scripts/check-coexistence.ps1
+        run: python scripts/ci_report.py coexistence pwsh -NoProfile -File ./scripts/check-coexistence.ps1
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event_name != 'pull_request' && env.NG_INSTALLER == 'true'
+        with:
+          name: Luban-NG-test-x64-${{ github.sha }}
+          path: .luban-ng/ci/test/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+      - uses: actions/upload-artifact@v4
+        if: '!cancelled()'
+        with:
+          name: Logs-Windows-${{ github.sha }}
+          path: .luban-ng/ci/logs/
+          include-hidden-files: true
+          retention-days: 14

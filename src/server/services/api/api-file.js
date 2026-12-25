@@ -351,7 +351,12 @@ export const uploadUpdateFile = async (req, res) => {
  * get environment data from saved file
  */
 export const getEnv = async (req, res) => {
-    const { headType } = req.body;
+    // Browsers discard GET bodies. Keep the legacy body for existing clients.
+    const headType = req.query?.headType ?? req.body?.headType;
+    if (![HEAD_PRINTING, HEAD_LASER, HEAD_CNC].includes(headType)) {
+        res.status(ERR_BAD_REQUEST).send({ msg: 'Invalid headType' });
+        return;
+    }
     const envDir = `${DataStorage.envDir}/${headType}`;
     const targetPath = `${envDir}/config.json`;
     try {
@@ -475,9 +480,9 @@ export const recoverEnv = async (req, res) => {
             copyFileSync(`${envDir}/${config.defaultMaterialIdRight}.def.json`, `${configDir}/${config.defaultMaterialIdRight}.def.json`);
         }
 
-        // recover quality presets
+        // CNC and laser environments do not have printing quality presets.
         for (const stackId of [LEFT_EXTRUDER, RIGHT_EXTRUDER]) {
-            const presetId = activePresetIds[stackId];
+            const presetId = activePresetIds?.[stackId];
             if (presetId && /^quality.([0-9_]+)$/.test(presetId)) {
                 copyFileSync(`${envDir}/${presetId}.def.json`, `${configDir}/${presetId}.def.json`);
             }
