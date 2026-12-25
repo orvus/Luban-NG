@@ -1,4 +1,5 @@
 import _ from 'lodash';
+import { developedToB, bToDeveloped } from '../../../shared/lib/rotaryFrame';
 import { isEqual, isZero, round } from '../../../shared/lib/utils';
 
 // Temporarily prevent the rotation axis motor from losing steps
@@ -235,19 +236,19 @@ class ToolPath {
     }
 
     toB(x) {
-        const b = x / this.diameter / Math.PI * 360;
-        return round(b, 2);
+        return round(developedToB(x, { diameter: this.diameter }), 2);
     }
 
     toRotateF(db = 0, dx = 0, dy = 0, dz = 0, f) {
-        if (db === 0 || this.diameter === 0) {
+        if (db === 0 || this.diameter === 0 || f === undefined) {
             return f;
         }
         if (dx === 0 && dy === 0 && dz === 0) {
-            return Math.min(Math.round(f * 360 / Math.PI / this.diameter), MAX_B_SPEED);
+            return Math.min(Math.round(developedToB(f, { diameter: this.diameter })), MAX_B_SPEED);
         }
         const s = db * db + dx * dx + dy * dy + dz * dz;
-        const ns = (db * Math.PI * this.diameter / 360) * (db * Math.PI * this.diameter / 360) + dx * dx + dy * dy + dz * dz;
+        const arc = bToDeveloped(db, { diameter: this.diameter });
+        const ns = arc * arc + dx * dx + dy * dy + dz * dz;
         const nf = Math.round(Math.sqrt(s / ns) * f);
         return Math.min(nf, MAX_B_SPEED);
     }
@@ -262,7 +263,7 @@ class ToolPath {
 
     resetB() {
         if (this.isRotate) {
-            this.commands.push({ G: 92, B: this.getState().B % 360 });
+            this.commands.push({ G: 92, B: this.getState().B });
         }
     }
 

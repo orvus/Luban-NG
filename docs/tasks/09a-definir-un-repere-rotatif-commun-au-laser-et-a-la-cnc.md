@@ -1,6 +1,6 @@
 # 09A — Définir un repère rotatif commun au laser et à la CNC
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -20,8 +20,8 @@ Passer des millimètres du dessin à l’angle de l’axe B en conservant la ré
 
 ## Critères d’acceptation
 
-- [ ] Une longueur de 10π mm sur un cylindre de diamètre 40 mm représente 90°. Une longueur de 40π mm représente un tour complet.
-- [ ] La conversion aller-retour respecte la précision du profil avec une origine décalée et un sens inversé. Un diamètre nul est refusé.
+- [x] Une longueur de 10π mm sur un cylindre de diamètre 40 mm représente 90°. Une longueur de 40π mm représente un tour complet.
+- [x] La conversion aller-retour respecte la précision du profil avec une origine décalée et un sens inversé. Un diamètre nul est refusé.
 
 ## Tests et recette
 
@@ -31,6 +31,10 @@ Passer des millimètres du dessin à l’angle de l’axe B en conservant la ré
 ## Point de vigilance
 
 Réduire un angle modulo 360° dans le fichier ferait disparaître des tours. Réserver cette réduction à l’affichage d’orientation.
+
+## Vérification de la branche
+
+[Convention, angles relus, essais Lunar, captures et limites](../validation-09a.md)
 
 ## Points d’entrée
 

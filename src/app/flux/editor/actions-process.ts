@@ -27,6 +27,7 @@ import { acceptGcodeResult, beginGcodeTask, invalidateGcode } from './gcode-gene
 import { actions as operationHistoryActions } from '../operation-history';
 /* eslint-disable-next-line import/no-cycle */
 import { actions as projectActions } from '../project';
+import { rotaryConflict } from '../../machines/a350-rotary';
 import { SnapmakerRayMachine } from '../../machines';
 
 let toastId;
@@ -508,6 +509,12 @@ export const processActions = {
                 dispatch(baseActions.updateState(headType, { needToPreview: true }));
                 return;
             }
+            if (rotaryConflict(getState(), headType)) {
+                dispatch(processActions.clearGcodeFile(headType));
+                toast(makeSceneToast('warning', i18n._('Check the rotary frame and confirm B zero before generating.')));
+                return;
+            }
+            const rotaryFrame = getState()[headType].materials?.isRotate ? getState().project?.[headType]?.rotaryFrame : null;
             const toolPaths = toolPathGroup.getCommitGenerateGcodeInfos();
             if (!toolPaths || toolPaths.length === 0) {
                 return;
@@ -547,6 +554,7 @@ export const processActions = {
                 headType: headType,
                 data: {
                     toolPaths,
+                    ...(rotaryFrame ? { rotaryFrame } : {}),
                     size,
                     toolHead: currentToolHead,
                     origin: (origin.type === OriginType.CNCLockingBlock ? `position${lockingBlockPosition}` : coordinateMode.value),

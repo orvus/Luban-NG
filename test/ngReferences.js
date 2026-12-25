@@ -13,6 +13,8 @@ import { parseLubanGcodeHeader } from '../src/server/lib/parseGcodeHeader';
 import RotaryPath from '../src/server/lib/ToolPath/XToBToolPath';
 import Relief from '../src/server/lib/ToolPathGenerator/CncReliefToolPathGenerator';
 import projects from './fixtures/ng/projects.json';
+import profiles from './fixtures/ng/profiles.json';
+import { developedToB, bToDeveloped, placeRotaryPath, projectRotaryPoint } from '../src/shared/lib/rotaryFrame';
 
 require('./fixtures/ng/register-typescript');
 
@@ -107,9 +109,9 @@ async function reliefPaths(project) {
     }));
 }
 
-async function exportProject(project) {
+async function exportProject(project, rotaryFrame, suppliedPaths) {
     const laser = project.headType === 'laser';
-    const paths = await (laser ? vectorPaths(project) : reliefPaths(project));
+    const paths = suppliedPaths || await (laser ? vectorPaths(project) : reliefPaths(project));
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'luban ng 00b '));
     const previous = process.env.Tmpdir;
     try {
@@ -130,6 +132,7 @@ async function exportProject(project) {
             };
         });
         const result = await generate({
+            rotaryFrame,
             toolPaths,
             size: { x: 40, y: 20 },
             origin: 'bottom-left',
@@ -383,4 +386,127 @@ check('camera | 10 W HTTP calibration, refused image and SACP response', async (
         'http://fixture.invalid:8080/api/request_10w_laser_camera_calibration',
         'http://fixture.invalid:8080/api/get_camera_image?index=2'
     ], 'read-only requests, no capture or motion');
+});
+
+const rotarySetup = profile => ({
+    schema: 1,
+    profile,
+    origin: 'bottom-left',
+    diameter: 40,
+    length: 60,
+    direction: -1,
+    zeroY: 2.5,
+    zeroB: 12.5,
+    height: 'surface',
+    machineZero: { x: 150, y: 120, z: 50 }
+});
+
+test('09A | reversible outer coordinates, independent of depth, through seams and reversals', (t) => {
+    const frame = rotarySetup(profiles[1]);
+    const quarter = 10 * Math.PI;
+    const motion = new RotaryPath({ isRotate: true, diameter: 40 });
+    t.equal(motion.toB(quarter), 90);
+    t.equal(motion.toB(quarter * 4), 360);
+    motion.setCircle(2);
+    t.equal(motion.toCircleB(-quarter), 630);
+    motion.move0X(quarter, 300);
+    motion.resetB();
+    t.equal(motion.commands.at(-1).B, 810, 'no modulo even at reset');
+    t.equal(motion.toRotateF(90, 0, 0, 0, 200), 573, 'B only, degrees per minute');
+    t.equal(motion.toRotateF(90, 0, 10, 0, 200), Math.round(200 * Math.hypot(90, 10) / Math.hypot(quarter, 10)), 'mixed feed convention');
+    for (const turns of [-9, -4, -1, 0, 1, 2, 3, 4, 8, 9.34567]) {
+        const x = turns * quarter;
+        const b = developedToB(x, frame);
+        t.ok(Math.abs(b - (12.5 - turns * 90)) < 1e-8, 'cumulative B');
+        t.ok(Math.abs(bToDeveloped(Number(b.toFixed(2)), frame) - x) < 0.002, 'inverse from serialized B');
+    }
+    const cut = projectRotaryPoint(frame, quarter, 8, 1.25);
+    t.deepEqual(cut.work, { x: 0, y: 10.5, z: -1.25, b: -77.5 });
+    t.deepEqual(cut.machine, { x: 150, y: 130.5, z: 48.75, b: -77.5 });
+    const axis = projectRotaryPoint({ ...frame, height: 'axis', machineZero: null }, quarter, 8, 1.25);
+    t.equal(axis.work.z, 18.75);
+    t.equal(axis.work.b, cut.work.b);
+    t.equal(axis.machine, null, 'no implicit machine registration');
+    for (const diameter of [0, -40, NaN, Infinity, '40']) {
+        t.throws(() => developedToB(quarter, { ...frame, diameter }));
+        t.throws(() => bToDeveloped(90, { ...frame, diameter }));
+    }
+    const bare = { isRotate: true, diameter: 40 };
+    for (const bad of [{ G: 91 }, { G: 92, B: 0 }, { G: 2, B: 45 }, { G: 1, B: null }]) {
+        t.throws(() => placeRotaryPath({ ...bare, data: [{ G: 90 }, { G: 0, B: 4 }, bad, { G: 1, B: 90 }] }, frame, 'cnc'));
+    }
+    t.throws(() => placeRotaryPath({ ...bare, diameter: 41 }, frame, 'cnc'), /stock/);
+    t.end();
+});
+
+for (const project of projects.filter(p => p.diameter)) {
+    const frame = rotarySetup(profiles.find(profile => profile.id === project.name));
+    const laser = project.headType === 'laser';
+    test(`09A | ${project.name} exported bytes, offsets applied once and simultaneous axes`, async (t) => {
+        const { text, header } = await exportProject(project, frame);
+        const events = readGcode(text, { units: 'mm' });
+        const cuts = events.filter(e => e.kind === 'motion' && e.after.motion === 'G1');
+        t.deepEqual(events.filter(e => e.kind === 'unknown'), []);
+        t.deepEqual(cuts.map(({ after }) => {
+            const { B, Y, Z } = after.position;
+            return [B, Y, ...(laser ? [] : [Z])];
+        }), project.expected.cuts.flat().map(([b, y, z]) => [
+            Number((12.5 - b).toFixed(2)), y + 2.5, ...(laser ? [] : [Number((z - 20).toFixed(2))])
+        ]), 'DXF or relief through real worker and independent 02A reader');
+        t.ok(cuts.every(e => e.after.tool === 'M3'));
+        t.equal(events.at(-1).after.tool, 'M5');
+        t.ok(!text.includes('G92') && text.includes(`;rotary_profile: ${project.name}@1`));
+        t.equal(header[';min_b(mm)'], Number((12.5 - project.expected.bounds.B[1]).toFixed(2)));
+        t.equal(header[';max_b(mm)'], Number((12.5 - project.expected.bounds.B[0]).toFixed(2)));
+        if (!laser) {
+            t.equal(header[';min_z(mm)'], -1);
+            t.equal(header[';max_z(mm)'], 3);
+        }
+
+        const motion = new RotaryPath({ isRotate: true, diameter: 40 });
+        motion.setCommand({ G: 90 });
+        motion.move0XY(0, 0, 250);
+        motion.spindleOn({ P: 10 });
+        [1, 2, 3, 4, 9, -1].forEach((q, i) => motion.move1XY(q * 10 * Math.PI, i % 2, 200));
+        motion.spindleOff();
+        motion.resetB();
+        const marks = {
+            data: motion.commands,
+            boundingBox: motion.boundingBox,
+            estimatedTime: motion.estimatedTime,
+            diameter: 40,
+            isRotate: true
+        };
+        const marked = await exportProject(project, frame, [marks]);
+        const moves = readGcode(marked.text, { units: 'mm' }).filter(e => e.kind === 'motion');
+        t.deepEqual(moves.map(e => e.after.position.B), [12.5, -77.5, -167.5, -257.5, -347.5, -797.5, 102.5]);
+        t.deepEqual(moves.map(e => e.after.position.Y), [2.5, 2.5, 3.5, 2.5, 3.5, 2.5, 3.5]);
+        t.equal(marks.data.at(-1).B, -90, 'cached path intact');
+        await assert.rejects(exportProject(project, { ...frame, origin: 'center' }), /setup/);
+        t.end();
+    });
+}
+
+test('09A | native LunarTPP 1.4.9 paths preserve feeds, process commands and terminal stop', async (t) => {
+    const samples = JSON.parse(fixture('rotary-engine.json'));
+    for (const project of projects.filter(p => p.diameter)) {
+        const sample = samples[project.headType];
+        const frame = rotarySetup(profiles.find(profile => profile.id === project.name));
+        const { text } = await exportProject(project, frame, [sample]);
+        const events = readGcode(text, { units: 'mm' });
+        t.ok(text.includes('G0 Y4.50 B57.50'));
+        t.ok(text.includes('G1 Y0.50 B-32.50'));
+        t.ok(text.includes('G0 Y2.50 B12.50'));
+        t.notOk(text.includes('G92'));
+        if (project.headType === 'laser') {
+            t.ok(text.includes('G1 Y0.50 B-32.50 S25'));
+            t.ok(text.includes('M5 S0'));
+            t.ok(events.some(e => e.kind === 'unknown' && e.source.includes('M2000')), 'firmware command remains unverified');
+        } else {
+            t.ok(text.includes('G1 Y0.50 B-32.50 F560'));
+            t.ok(text.includes('G1 Z-1.00 F100'));
+            t.equal(events.at(-1).after.tool, 'M5');
+        }
+    }
+    t.end();
 });

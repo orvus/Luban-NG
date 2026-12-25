@@ -122,6 +122,8 @@ function workshop(headType, isRotate) {
         models,
         toolpaths,
         useLot: item => dispatch(actions.applyMaterialLot(headType, item)),
+        useFrame: frame => dispatch(actions.applyRotaryFrame(headType, frame)),
+        loseFrame: () => dispatch(actions.loseRotaryFrame(headType)),
         apply: profile => dispatch(actions.applyHardwareProfile(headType, profile)),
         reopen: async (env) => {
             await dispatch(actions.onRecovery(headType, env, false, false));
@@ -442,3 +444,66 @@ test('05A | conflicts retain embedded dimensions and both sets of restrictions',
     t.notOk(app.state.project.cnc.materialLot);
     t.end();
 });
+
+for (const profile of profiles.filter(item => item.mode === 'rotary')) {
+    test(`09A | ${profile.id} frame lifecycle, old projects and invalidation`, async (t) => {
+        const { rotaryConflict } = require('../src/app/machines/a350-rotary');
+        const head = profile.id.split('-')[0];
+        const app = workshop(head, true);
+        const editor = app.state[head];
+        const conflict = () => rotaryConflict(app.state, head);
+        const frame = {
+            schema: 1,
+            profile,
+            origin: 'center',
+            diameter: 40,
+            length: 60,
+            direction: -1,
+            zeroB: -17,
+            zeroY: 7,
+            height: 'surface',
+            machineZero: null
+        };
+        addGeometry(app, head);
+        t.notOk(app.useFrame(frame), 'profile not selected');
+        t.ok(app.apply(profile));
+        const legacy = app.read();
+        t.notOk(conflict());
+        for (const invalid of [{ length: 0 }, { diameter: 0 }, { direction: 0 }, { origin: 'bottom-center' },
+            { zeroB: Infinity }, { zeroY: '' }, { machineZero: { x: 1 } }, { height: 'unknown' }]) {
+            t.notOk(app.useFrame({ ...frame, ...invalid }));
+        }
+        t.ok(app.useFrame(frame));
+        const saved = app.read();
+        t.deepEqual(saved.machineInfo.rotaryFrame, frame);
+        t.deepEqual(saved.models, legacy.models);
+        t.deepEqual(saved.toolpaths, legacy.toolpaths);
+        t.notOk(conflict());
+        app.undo();
+        t.notOk(app.read().machineInfo.rotaryFrame);
+        app.redo();
+        t.deepEqual(app.read().machineInfo.rotaryFrame, frame);
+        t.ok(conflict(), 'history cannot confirm the physical mark');
+        t.ok(app.useFrame(frame));
+        editor.gcodeFile = 'previous.cnc';
+        app.loseFrame();
+        t.ok(conflict());
+        t.equal(editor.gcodeFile, null);
+        await app.reopen(saved);
+        t.deepEqual(app.read().machineInfo.rotaryFrame, frame);
+        t.ok(conflict(), 'reconfirm after reopening');
+        t.ok(app.useFrame(frame));
+        t.notOk(conflict());
+        editor.materials.diameter = 42;
+        t.ok(conflict());
+        editor.materials.diameter = 40;
+        t.ok(app.apply({ ...profile, revision: profile.revision + 1 }));
+        t.ok(conflict(), 'mount changed');
+        await app.reopen({ ...saved, machineInfo: { ...saved.machineInfo, rotaryFrame: { schema: 9 } } });
+        t.ok(conflict(), 'invalid frame is not an implicit legacy project');
+        await app.reopen(legacy);
+        t.notOk(conflict(), 'legacy cylinder');
+        t.notOk(app.read().machineInfo.rotaryFrame);
+        t.end();
+    });
+}

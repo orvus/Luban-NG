@@ -1,0 +1,40 @@
+.fields {
+    display: grid;
+    label {
+        padding: 4px 8px;
+    }
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: auto repeat(5, minmax(54px, 1fr));
+    overflow-x: auto;
+    font-variant-numeric: tabular-nums;
+    background: #edf5ff;
+    border-radius: 6px;
+    color: #173a64;
+    padding: 8px;
+    strong, span {
+        padding: 2px;
+    }
+
+    span {
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+}
+
+.note {
+    border-left: 3px solid #bc6700;
+    background: #fff6e6;
+    color: #753b00;
+    padding: 6px 10px;
+}
+
+.link {
+    color: #155abb;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}

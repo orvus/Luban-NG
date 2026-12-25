@@ -5,6 +5,9 @@ import path from 'path';
 import { pathWithRandomSuffix } from '../../../../shared/lib/random-utils';
 import { isNull } from '../../../../shared/lib/utils';
 import { buildCncToolChangeLines } from '../../../../shared/lib/cncToolChange';
+import { placeRotaryPath } from '../../../../shared/lib/rotaryFrame';
+import { currentMount, matchesMount } from '../../../../app/machines/a350-profile';
+import { readRotaryFrame } from '../../../../app/machines/a350-rotary';
 import { GcodeGenerator } from '../../../lib/GcodeGenerator';
 import logger from '../../../lib/logger';
 import sendMessage from '../utils/sendMessage';
@@ -85,7 +88,7 @@ const checkoutBoundingBoxIsNull = (boundingBox) => {
 };
 
 // eslint-disable-next-line consistent-return
-const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, series, metadata, motorMode }) => {
+const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, series, metadata, motorMode, rotaryFrame }) => {
     if (!toolPaths && !_.isArray(toolPaths) && toolPaths.length === 0) {
         return sendMessage({ status: 'fail', value: 'modelInfo is empty.' });
     }
@@ -94,6 +97,14 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     const { headType } = toolPaths[0];
     if (!_.includes(['laser', 'cnc'], headType)) {
         return sendMessage({ status: 'fail', value: `Unsupported type: ${headType}` });
+    }
+
+    const frame = readRotaryFrame(rotaryFrame);
+    if (rotaryFrame !== undefined) {
+        const mount = currentMount({ series, toolHead: { [`${headType}Toolhead`]: toolHead } }, headType, true);
+        if (!frame || !matchesMount(frame.profile, mount) || frame.origin !== origin || metadata?.gcodeFlavor === 'grbl') {
+            return sendMessage({ status: 'fail', value: 'Rotary frame does not match the setup' });
+        }
     }
 
     const suffix = headType === 'laser' ? '.nc' : '.cnc';
@@ -122,6 +133,15 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
             const data = fs.readFileSync(toolPathFilePath, 'utf8');
             const toolPathObj = JSON.parse(data);
 
+            if (frame) {
+                try {
+                    placeRotaryPath(toolPathObj, frame, headType);
+                } catch (error) {
+                    writeStream.on('close', () => fs.unlink(outputFilePathTmp, () => {}));
+                    writeStream.end();
+                    return sendMessage({ status: 'fail', value: error.message });
+                }
+            }
             const gcodeGenerator = new GcodeGenerator();
             let gcodeLines;
             if (headType === 'laser') {
@@ -240,6 +260,17 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
         + `;work_size_x: ${size.x}\n`
         + `;work_size_y: ${size.y}\n`
         + `;origin: ${origin}\n`;
+
+    if (frame) {
+        headerGcodes.push(
+            `;rotary_profile: ${frame.profile.id}@${frame.profile.revision}`,
+            `;rotary_length_mm: ${frame.length}`,
+            `;rotary_direction: ${frame.direction}`,
+            `;rotary_zero_y_mm: ${frame.zeroY}`,
+            `;rotary_zero_b_deg: ${frame.zeroB}`,
+            `;rotary_height: ${frame.height}`
+        );
+    }
 
     // thumbnail
     if (hasThumbnail) {

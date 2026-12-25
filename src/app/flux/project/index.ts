@@ -40,6 +40,8 @@ import { UniformToolpathConfig } from '../../lib/uniform-toolpath-config';
 import { getCurrentHeadType } from '../../lib/url-utils';
 import { currentMount, matchesMount, readProfile, recoverProfile } from '../../machines/a350-profile';
 import type { HardwareProfile, Workshop } from '../../machines/a350-profile';
+import { matchesRotaryFrame, readRotaryFrame, recoverRotary } from '../../machines/a350-rotary';
+import type { RotaryFrame, RotaryState } from '../../machines/a350-rotary';
 import { machineStore } from '../../store/local-storage';
 import { actions as editorActions } from '../editor';
 import { restoreLot, snapshot, stockThickness } from '../../lib/material-lots';
@@ -67,6 +69,8 @@ const INITIAL_STATE = {
         initState: true
     },
     [HEAD_CNC]: {
+        rotaryFrame: null,
+        rotaryLost: false,
         materialLot: null,
         lotWarning: false,
         hardwareProfile: null,
@@ -79,6 +83,8 @@ const INITIAL_STATE = {
         initState: true
     },
     [HEAD_LASER]: {
+        rotaryFrame: null,
+        rotaryLost: false,
         materialLot: null,
         lotWarning: false,
         hardwareProfile: null,
@@ -134,6 +140,38 @@ export const actions = {
             headType,
             state
         };
+    },
+
+    loseRotaryFrame: (headType: Workshop) => (dispatch) => {
+        dispatch(actions.updateState(headType, { rotaryLost: true }));
+        dispatch(editorActions.clearGcodeFile(headType));
+        dispatch(editorActions.resetProcessState(headType));
+    },
+
+    applyRotaryFrame: (headType: Workshop, selection: RotaryFrame | null) => (dispatch, getState) => {
+        const state = getState();
+        const { project, [headType]: editor } = state;
+        const frame = readRotaryFrame(selection);
+        if (!editor.materials?.isRotate || editor.isGcodeGenerating || project.general.opening
+            || (selection !== null && !matchesRotaryFrame(state, headType, frame))) return false;
+        const { rotaryFrame, rotaryLost } = project[headType];
+        let first = true;
+        const operation = new ProfileOperation<RotaryState>({
+            from: { rotaryFrame, rotaryLost },
+            to: { rotaryFrame: frame, rotaryLost: false },
+            apply: (next) => {
+                // Undo restores values, never physical registration on the chuck.
+                dispatch(actions.updateState(headType, { ...next, rotaryLost: next.rotaryLost || (!first && !!next.rotaryFrame) }));
+                first = false;
+                dispatch(editorActions.clearGcodeFile(headType));
+                dispatch(editorActions.resetProcessState(headType));
+            }
+        });
+        operation.redo();
+        const operations = new CompoundOperation();
+        operations.push(operation);
+        dispatch(operationHistoryActions.setOperations(headType, operations));
+        return true;
     },
 
     applyMaterialLot: (headType: Workshop, selection: ProjectLot | null) => (dispatch, getState) => {
@@ -220,13 +258,14 @@ export const actions = {
 
         const machineState = getState().machine;
         const { size, series, toolHead } = machineState;
-        const { hardwareProfile, materialLot } = getState().project[headType];
+        const { hardwareProfile, materialLot, rotaryFrame, rotaryLost } = getState().project[headType];
         envObj.machineInfo = {
             headType,
             size,
             series,
             toolHead,
             ...(hardwareProfile ? { hardwareProfile } : {}),
+            ...(rotaryFrame || rotaryLost ? { rotaryFrame } : {}),
             ...(materialLot ? { materialLot } : {})
         };
 
@@ -388,6 +427,7 @@ export const actions = {
             dispatch(actions.updateState(envHeadType, recoverProfile(envObj.machineInfo, getState().machine.series)));
             const embedded = envObj.machineInfo?.materialLot;
             dispatch(actions.updateState(envHeadType, {
+                ...recoverRotary(envObj.machineInfo),
                 materialLot: restoreLot(embedded, envHeadType),
                 lotWarning: embedded != null && !snapshot(embedded, envHeadType)
             }));
@@ -825,7 +865,9 @@ export const actions = {
         }
 
         if (newHeadType === HEAD_CNC || newHeadType === HEAD_LASER) {
-            dispatch(actions.updateState(newHeadType, { materialLot: null, lotWarning: false, hardwareProfile: null, profileWarning: null }));
+            dispatch(actions.updateState(newHeadType, {
+                rotaryFrame: null, rotaryLost: false, materialLot: null, lotWarning: false, hardwareProfile: null, profileWarning: null
+            }));
             dispatch(editorActions.updateState(newHeadType, {
                 page: PAGE_EDITOR,
                 displayedType: DISPLAYED_TYPE_MODEL

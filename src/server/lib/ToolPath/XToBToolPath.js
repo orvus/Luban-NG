@@ -1,5 +1,6 @@
 import ToolPath from './index';
 import { round } from '../../../shared/lib/utils';
+import { developedToB } from '../../../shared/lib/rotaryFrame';
 
 class XToBToolPath extends ToolPath {
     constructor(options = {}) {
@@ -67,7 +68,7 @@ class XToBToolPath extends ToolPath {
     }
 
     toCircleB(x, circle = this.circle) {
-        const b = x / this.diameter / Math.PI * 360 + circle * 360;
+        const b = developedToB(x, { diameter: this.diameter, zeroB: circle * 360 });
         return round(b, 2);
     }
 
