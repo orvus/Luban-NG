@@ -1,4 +1,4 @@
-import { parseTraceLine } from './gcodeParser';
+import { parseTraceLine } from './gcodeTraceLine';
 import { resolveArc, Axis, Coordinates, Plane } from './gcodeArc';
 
 const axes: Axis[] = ['X', 'Y', 'Z', 'B'];
@@ -12,6 +12,8 @@ export interface TraceOptions {
     distance?: Distance;
     // In mm and degrees, relative to the starting work frame, not machine coordinates.
     position?: Partial<Coordinates>;
+    // Translations of G54…G59 origins from the starting work frame, in mm and degrees.
+    frames?: Record<string, Partial<Coordinates>>;
     // No implicit assumption that an understood command works on this machine.
     capability?: (command: string) => 'allowed' | 'excluded' | 'unknown';
 }
@@ -107,7 +109,7 @@ function invalidate(event: TraceEvent, reason: string) {
     return event;
 }
 
-function interpret(line: number, source: string, previous: TraceState): TraceEvent {
+function interpret(line: number, source: string, previous: TraceState, frames: TraceOptions['frames']): TraceEvent {
     const parsed = parseTraceLine(source);
     const state = copy(previous);
     const operation = parsed.comment?.match(/^(?:operation|toolpath)\s*:\s*(.*)$/i);
@@ -153,17 +155,25 @@ function interpret(line: number, source: string, previous: TraceState): TraceEve
     const factor = state.units === 'inch' ? 25.4 : 1;
     const moved = axes.filter(k => k in args);
     const hasCentre = ['I', 'J', 'K', 'R'].some(k => k in args);
-    if (groups.motion === 'G92.1' && state.frame !== 'work') return invalidate(event, 'unknown-origin');
+    if (groups.motion === 'G92.1' && state.frame !== 'work' && !frames?.[state.frame]) return invalidate(event, 'unknown-origin');
     if (!state.units && (hasCentre || 'F' in args || moved.some(k => k !== 'B'))) {
         return invalidate(event, 'unknown-units');
     }
     if (Object.values(args).some(v => !Number.isFinite(v * factor))) return invalidate(event, 'overflow');
     if (groups.frame && state.frame !== groups.frame) {
         state.frame = groups.frame;
-        state.offset = unknown();
-        state.position = unknown();
-        event.diagnostics.push('unlocated-work-frame');
-        event.determinate = false;
+        // Preserve the physical point and any G92 shift. Never infer a missing translation.
+        const old = previous.frame === 'work' ? initial().offset : frames?.[previous.frame];
+        const next = frames?.[groups.frame];
+        for (const axis of axes) {
+            const change = Number.isFinite(next?.[axis]) && Number.isFinite(old?.[axis]) ? next[axis] - old[axis] : null;
+            state.offset[axis] = change !== null && previous.offset[axis] !== null ? previous.offset[axis] + change : null;
+            state.position[axis] = change !== null && previous.position[axis] !== null ? previous.position[axis] - change : null;
+        }
+        if (!next || ['X', 'Y', 'Z'].some(axis => state.offset[axis] === null)) {
+            event.diagnostics.push('unlocated-work-frame');
+            event.determinate = false;
+        }
         if (moved.length || hasCentre) return invalidate(event, 'motion-on-frame-change');
     }
 
@@ -208,8 +218,9 @@ function interpret(line: number, source: string, previous: TraceState): TraceEve
             const offset = state.offset[k];
             const known = current !== null && offset !== null;
             if (clear) {
-                state.position[k] = known ? current + offset : null;
-                state.offset[k] = state.frame === 'work' ? 0 : null;
+                const base = state.frame === 'work' ? 0 : frames[state.frame]?.[k];
+                state.position[k] = known && Number.isFinite(base) ? current + offset - base : null;
+                state.offset[k] = Number.isFinite(base) ? base : null;
             } else {
                 const value = args[k] * (k === 'B' ? 1 : factor);
                 state.position[k] = value;
@@ -272,7 +283,7 @@ export class GcodeTrace {
     }
 
     private consume(): TraceEvent {
-        const event = interpret(++this.line, this.buffer, this.state);
+        const event = interpret(++this.line, this.buffer, this.state, this.options.frames);
         this.buffer = '';
         this.state = copy(event.after);
         if (!event.determinate && this.firstIndeterminate === null) this.firstIndeterminate = this.line;

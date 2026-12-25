@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events';
+import { v4 as uuid } from 'uuid';
 
 import SocketEvent from '../../communication/socket-events';
 import { CUSTOM_SERVER_NAME } from '../../constants';
@@ -94,10 +95,14 @@ export class MachineAgent extends EventEmitter {
             log.info(`- protocol = ${this.protocol}`);
         }
 
+        const connectionId = uuid();
+        const connectionType = this.isNetworkedMachine ? ConnectionType.WiFi : ConnectionType.Serial;
+        dispatch(baseActions.updateState({ observedSetup: { id: connectionId, source: connectionType } }));
         return new Promise((resolve) => {
             controller
                 .emitEvent(SocketEvent.ConnectionOpen, {
-                    connectionType: this.isNetworkedMachine ? ConnectionType.WiFi : ConnectionType.Serial,
+                    connectionId,
+                    connectionType,
                     host: this.host,
                     address: this.address,
                     token: this.token,
@@ -127,6 +132,7 @@ export class MachineAgent extends EventEmitter {
     }
 
     public async disconnect(force = false) {
+        dispatch(baseActions.updateState({ observedSetup: null }));
         log.info('Disconnect from machine...');
 
         if (!force) {

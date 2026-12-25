@@ -1,6 +1,6 @@
 # 01C — Vérifier la tête et le montage à la connexion
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@
 
 ## Critères d’acceptation
 
-- [ ] Les incompatibilités avérées empêchent le départ et indiquent les deux valeurs en conflit. Un accessoire non détectable reste à vérifier manuellement.
-- [ ] Une reconnexion à une autre machine ne reprend aucune tâche et ne réutilise aucune confirmation antérieure.
+- [x] Les incompatibilités avérées empêchent le départ et indiquent les deux valeurs en conflit. Un accessoire non détectable reste à vérifier manuellement.
+- [x] Une reconnexion à une autre machine ne reprend aucune tâche et ne réutilise aucune confirmation antérieure.
 
 ## Tests et recette
 
@@ -36,4 +36,4 @@ Une absence de réponse ne prouve pas l’absence du module. Conserver la proven
 
 `src/app/flux/machine/`, `src/app/flux/workspace/`, `src/server/services/machine/ConnectionManager.ts`, `src/server/services/machine/channels/`, `src/app/ui/widgets/Connection/`
 
-[Catalogue](README.md) · [Contrats de vérification](../agentflow/contracts.json) · [Méthode de revue](../agentflow/revue.md)
+[Résultats et limites de validation](../validation-01c-02b.md) · [Catalogue](README.md) · [Contrats de vérification](../agentflow/contracts.json) · [Méthode de revue](../agentflow/revue.md)

@@ -110,6 +110,16 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
 
     const writeStream = fs.createWriteStream(outputFilePathTmp, 'utf-8');
 
+    // Separate from the legacy header count. Count actual newlines including
+    // embedded CNC tool changes, without inserting any bytes into the file.
+    let line = 1;
+    const operations = [];
+    const write = (text) => {
+        writeStream.write(text);
+        for (let n = 0; n < text.length; n++) {
+            if (text[n] === '\n' || (text[n] === '\r' && text[n + 1] !== '\n')) line++;
+        }
+    };
     let isRotate;
     let diameter;
 
@@ -148,7 +158,7 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
                 }
                 if (toolChangeLines.length > 0) {
                     const toolChangeBlock = `\n\n${toolChangeLines.join('\n')}\n`;
-                    writeStream.write(toolChangeBlock);
+                    write(toolChangeBlock);
                     fileTotalLines += toolChangeLines.length + 2;
                 }
             }
@@ -160,13 +170,14 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
                     + `;max_power: ${maxPower}\n`
                     + ';Header End\n'
                     + '\n';
-                writeStream.write(header);
+                write(header);
                 fileTotalLines += header.split('\n').length - 2;
             }
 
             fileTotalLines += gcodeLines.length;
 
-            writeStream.write(gcodeLines.join('\n'));
+            if (j === 0) operations.push({ id: String(i + 1), line });
+            write(gcodeLines.join('\n'));
 
             if (gcodeConfig.multiPassEnabled) {
                 estimatedTime += toolPathObj.estimatedTime * gcodeConfig.multiPasses;
@@ -292,6 +303,8 @@ const generateGcode = ({ toolPaths, size, toolHead, origin, jobOffsetMode, serie
     return new Promise((resolve, reject) => {
         writeStream.on('close', async () => {
             addHeaderToFile(headerStart, outputFilename, outputFilePathTmp, outputFilePath, thumbnail, estimatedTime, boundingBox).then((res) => {
+                const prefix = headerStart.split(/\r\n|\r|\n/).length - 1;
+                res.gcodeFile.operations = operations.map(op => ({ ...op, line: op.line + prefix }));
                 resolve(
                     sendMessage({ status: 'complete', value: res })
                 );

@@ -141,7 +141,7 @@ async function exportProject(project) {
         const bytes = fs.readFileSync(filePath);
         assert.strictEqual(bytes.length, gcodeFile.size, 'EXPORT_BYTES');
         assert.strictEqual(path.extname(filePath), laser ? '.nc' : '.cnc', 'EXTENSION');
-        return { text: bytes.toString('utf8'), header: parseLubanGcodeHeader(filePath) };
+        return { text: bytes.toString('utf8'), header: parseLubanGcodeHeader(filePath), operations: gcodeFile.operations };
     } finally {
         if (previous === undefined) {
             delete process.env.Tmpdir;
@@ -239,7 +239,14 @@ function withoutClock(text) {
 
 for (const project of projects) {
     check(project.name, async (t) => {
-        const { header, text } = await exportProject(project);
+        const { header, text, operations } = await exportProject(project);
+        const lines = text.split(/\r\n|\r|\n/);
+        t.equal(operations.length, project.operations.length, '02B | operation count');
+        operations.forEach(({ line, id }, index) => {
+            const end = operations[index + 1]?.line || lines.length + 1;
+            const emitted = lines.slice(line - 1, end - 1).filter(source => source.startsWith(';operation:'));
+            t.deepEqual(emitted.map(source => source.trim()), [`;operation: ${project.operations[index]}`], `02B | operation ${id} from L${line}`);
+        });
         const laser = project.headType === 'laser';
         const tool = laser ? 'levelTwoLaserToolheadForSM2' : 'levelTwoCNCToolheadForSM2';
         t.ok(text.startsWith(`;Header Start\n;header_type: ${project.headType}\n;tool_head: ${tool}\n;machine: Snapmaker 2.0 A350\n;gcode_flavor: marlin\n`), 'HEADER_BYTES');

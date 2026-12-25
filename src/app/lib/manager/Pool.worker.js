@@ -5,6 +5,7 @@ import autoRotateModels from '../../workers/autoRotateModels';
 import boxSelect from '../../workers/boxSelect';
 import gcodeToArraybufferGeometry from '../../workers/gcodeToArraybufferGeometry';
 import gcodeToBufferGeometry from '../../workers/gcodeToBufferGeometry';
+import inspectGcode from '../../workers/inspectGcode';
 import loadModel from '../../workers/loadModel';
 import scaleToFitWithRotate from '../../workers/scaleToFitWithRotate';
 import toolpathRenderer from '../../workers/toolpathRenderer';
@@ -17,6 +18,7 @@ expose({
     boxSelect,
     gcodeToArraybufferGeometry,
     gcodeToBufferGeometry,
+    inspectGcode,
     loadModel,
     scaleToFitWithRotate,
     toolpathRenderer,

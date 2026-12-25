@@ -62,3 +62,17 @@
     grid-gap: 12px;
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
+
+.limits {
+    width: 100%;
+    table-layout: fixed;
+
+    input {
+        min-width: 0;
+    }
+
+    th, td {
+        padding: 2px;
+        overflow-wrap: anywhere;
+    }
+}

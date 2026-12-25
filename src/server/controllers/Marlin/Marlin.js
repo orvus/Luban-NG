@@ -994,10 +994,10 @@ class Marlin extends events.EventEmitter {
         const { type, payload } = result;
 
         if (type === MarlinReplyParserFirmwareVersion) {
-            this.setState({ version: payload.version });
+            this.setState({ version: payload.version, firmwareVersion: payload.version?.version });
             this.emit('firmware', payload);
         } else if (type === MarlinReplyParserSeries) {
-            this.setState({ series: payload.series, version: payload.version });
+            this.setState({ series: payload.series, version: payload.version, firmwareVersion: payload.version });
             this.emit('series', payload);
         } else if (type === MarlinReplyParserSeriesSize) {
             this.setState({ seriesSize: payload.seriesSize });

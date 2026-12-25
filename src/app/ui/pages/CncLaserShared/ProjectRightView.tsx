@@ -18,6 +18,9 @@ import VisualizerWidget from '../../widgets/WorkspaceVisualizer';
 import { LoadGcodeOptions } from '../../widgets/CncLaserOutput/Output';
 import { SnapmakerRayMachine } from '../../../machines';
 import ReachPanel from './ReachPanel';
+import InspectFile from './InspectFile';
+import { compareSetup } from '../../../machines/a350-connection';
+import { MountReview } from './MountReview';
 import HardwareProfilePanel from './HardwareProfilePanel';
 import MaterialLotPanel from './MaterialLotPanel';
 
@@ -43,6 +46,10 @@ const RenderProjectRightView: React.FC<ProjectRightViewProps> = ({ headType, pag
 
     const dispatch = useDispatch();
     const widgetProps = { headType };
+    const observed = useSelector((state: RootState) => state.workspace.observedSetup);
+    const profile = useSelector((state: RootState) => state.project[headType]?.hardwareProfile);
+    const toolHead = useSelector((state: RootState) => state.machine.toolHead?.[`${headType}Toolhead`]);
+    const rotary = useSelector((state: RootState) => state[headType].materials?.isRotate);
 
     const loadGcodeOptions: LoadGcodeOptions = useMemo(() => {
         return {
@@ -60,7 +67,15 @@ const RenderProjectRightView: React.FC<ProjectRightViewProps> = ({ headType, pag
             <HardwareProfilePanel headType={headType} />
             <MaterialLotPanel headType={headType} />
             <div className="background-color-white border-radius-8 margin-bottom-8 sm-flex-width overflow-y-auto">
+                {observed?.ready && profile && (
+                    <MountReview
+                        observed={observed}
+                        profile={profile}
+                        conflicts={compareSetup({ type: headType, tool_head: toolHead, is_rotate: rotary }, profile, observed)}
+                    />
+                )}
                 <ReachPanel headType={headType} />
+                <InspectFile headType={headType} />
                 <Tabs
                     options={[
                         {

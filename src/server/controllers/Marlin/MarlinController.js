@@ -243,6 +243,7 @@ class MarlinController extends EventEmitter {
 
         this.options = {
             ...this.options,
+            connectionId: options.connectionId,
             port,
             dataSource,
             baudRate,
@@ -1008,6 +1009,7 @@ class MarlinController extends EventEmitter {
         const { dataSource } = this.options;
         if (!isEmpty(this.state)) {
             socket.emit('Marlin:state', {
+                connectionId: this.options.connectionId,
                 state: {
                     ...this.state,
                     status: this.workflow.state
@@ -1056,7 +1058,7 @@ class MarlinController extends EventEmitter {
     emitAll(eventName, options) {
         Object.keys(this.connections).forEach(id => {
             const socket = this.connections[id];
-            socket.emit(eventName, { ...options, dataSource: this.options.dataSource });
+            socket.emit(eventName, { ...options, connectionId: this.options.connectionId, dataSource: this.options.dataSource });
         });
     }
 

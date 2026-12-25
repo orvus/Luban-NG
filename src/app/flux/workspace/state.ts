@@ -8,6 +8,7 @@ import {
     LEFT_EXTRUDER,
     SetupCoordinateMethod,
 } from '../../constants';
+import type { Observation } from '../../machines/a350-connection';
 import History from '../../core/History';
 import { CircularArray } from '../../lib/collections';
 // import { controller } from '../../lib/controller';
@@ -64,6 +65,7 @@ declare interface WorkspaceConnectionState {
     connectionType: string;
     connectionStatus: string;
     connectionTimeout: number;
+    observedSetup: Observation | null;
 }
 
 // interface to put everything nowhere to put
@@ -146,6 +148,7 @@ export const initialState: WorkspaceState = {
     server: null,
     isOpen: false,
     isConnected: false,
+    observedSetup: null,
     isSendedOnWifi: true,
 
     //

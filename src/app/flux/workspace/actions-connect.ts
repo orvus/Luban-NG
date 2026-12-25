@@ -104,6 +104,7 @@ const resetMachineState = (connectionType = ConnectionType.WiFi) => {
         dispatch(baseActions.updateState({
             isOpen: false,
             isConnected: false,
+            observedSetup: null,
             connectionStatus: CONNECTION_STATUS_IDLE,
             isHomed: null,
             // TODO: unify?

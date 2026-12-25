@@ -41,6 +41,7 @@ class TextSerialChannel extends Channel implements
         let controller = this.controller;
         if (!controller) {
             controller = new MarlinController({
+                connectionId: options.connectionId,
                 port,
                 dataSource: this.dataSource,
                 baudRate: baudRate,
@@ -64,6 +65,7 @@ class TextSerialChannel extends Channel implements
 
             // TODO: need instance implementations to support emit Ready
             this.socket.emit('connection:connected', {
+                connectionId: options.connectionId,
                 state: controller.controller.state,
                 connectionType: 'serial',
             });

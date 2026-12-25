@@ -9,6 +9,9 @@ import { connect } from 'react-redux';
 import * as THREE from 'three';
 import { includes } from 'lodash';
 import { toast } from 'react-toastify';
+import store from '../../../store';
+import { selectedJob } from '../../../machines/a350-connection';
+import { reviewRun } from '../../pages/CncLaserShared/MountReview';
 import { humanReadableTime } from '../../../lib/time-utils';
 
 import {
@@ -270,7 +273,17 @@ class Visualizer extends React.PureComponent {
         isLaser: () => {
             return (this.props.headType === HEAD_LASER);
         },
-        handleRun: () => {
+        handleRun: async (pending = null) => {
+            const review = pending || await reviewRun(store.getState());
+            const current = selectedJob(store.getState());
+            if (review === false || this.props.gcodeFile !== current.gcodeFile) return;
+            if (review) {
+                review.confirm(current, this.actions.runChecked);
+            } else if (!current.required) {
+                this.actions.runChecked();
+            }
+        },
+        runChecked: (connectionId) => {
             const {
                 server,
                 workflowStatus,
@@ -313,6 +326,7 @@ class Visualizer extends React.PureComponent {
                 }
                 log.info('Start to run G-code...');
                 server.startServerGcode({
+                    connectionId,
                     headType,
                     workflowStatus,
                     isLaserPrintAutoMode,
@@ -361,6 +375,7 @@ class Visualizer extends React.PureComponent {
 
             if (workflowStatus === WorkflowStatus.Paused) {
                 server.resumeServerGcode({
+                    connectionId,
                     headType: this.props.headType,
                     pause3dpStatus: this.props.pause3dpStatus,
                     pauseStatus: this.pauseStatus,

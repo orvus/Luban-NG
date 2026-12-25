@@ -1,6 +1,6 @@
 # 02B — Vérifier les courses et la profondeur sur chaque mouvement
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@ Repérer une sortie de course ou une traversée imprévue du brut avant d’envo
 
 ## Critères d’acceptation
 
-- [ ] Un arc dont les extrémités sont dans la zone mais dont le sommet en sort déclenche un diagnostic à la bonne ligne.
-- [ ] Une découpe traversante explicitement prévue respecte sa marge autorisée. Une poche accidentellement traversante est signalée, même si l’en-tête annonce des bornes correctes.
+- [x] Un arc dont les extrémités sont dans la zone mais dont le sommet en sort déclenche un diagnostic à la bonne ligne.
+- [x] Une découpe traversante explicitement prévue respecte sa marge autorisée. Une poche accidentellement traversante est signalée, même si l’en-tête annonce des bornes correctes.
 
 ## Tests et recette
 
@@ -36,4 +36,4 @@ Les limites géométriques de la trajectoire ne suffisent pas à exclure une col
 
 `src/shared/lib/gcodeToolPath.js`, `src/app/constants/coordinate.ts`, `src/app/machines/rectangleWorkSize.js`, `src/server/lib/parseGcodeHeader.js`, `test/`
 
-[Catalogue](README.md) · [Contrats de vérification](../agentflow/contracts.json) · [Méthode de revue](../agentflow/revue.md)
+[Résultats et limites de validation](../validation-01c-02b.md) · [Catalogue](README.md) · [Contrats de vérification](../agentflow/contracts.json) · [Méthode de revue](../agentflow/revue.md)

@@ -7,6 +7,7 @@ import {
 
 import { generateRandomPathName } from '../../../shared/lib/random-utils';
 import api from '../../api';
+import { compareSetup, observe, selectedJob } from '../../machines/a350-connection';
 import { controller } from '../../communication/socket-communication';
 import SocketEvent from '../../communication/socket-events';
 import {
@@ -103,7 +104,15 @@ export const actions = {
                 obj[key] = value;
             }
         };
+        const record = (packet, ready = false) => {
+            const current = getState().workspace.observedSetup;
+            if (packet.connectionId && current?.id !== packet.connectionId) return false;
+            const observedSetup = observe(current, packet, MODULEID_TOOLHEAD_MAP, ready);
+            if (observedSetup !== current) dispatch(baseActions.updateState({ observedSetup }));
+            return true;
+        };
         const controllerEvents = {
+            'disconnect': () => dispatch(baseActions.updateState({ observedSetup: null })),
             // connecting state from remote
             [SocketEvent.ConnectionConnecting]: (options: { requireAuth?: boolean }) => {
                 const { requireAuth = false } = options;
@@ -116,7 +125,9 @@ export const actions = {
                 }
             },
 
-            'connection:connected': ({ state, err: _err, connectionType }) => {
+            'connection:connected': (packet) => {
+                const { state, err: _err, connectionType } = packet;
+                if (!record(packet, !_err)) return;
                 if (_err) {
                     log.warn('connection:connected, failed to connect to networked printer');
                     log.warn(_err);
@@ -124,6 +135,8 @@ export const actions = {
                 }
                 log.info(`machine connected via ${connectionType}.`);
 
+                const job = selectedJob(getState());
+                const mismatch = job.required && compareSetup(job.gcodeFile, job.profile, job.observedSetup).length > 0;
                 let machineSeries = '';
                 const {
                     toolHead,
@@ -151,7 +164,7 @@ export const actions = {
 
                     machineSeries = series;
 
-                    dispatch(gcodeActions.loadGcode());
+                    if (!mismatch) dispatch(gcodeActions.loadGcode());
                 } else {
                     const _isRotate = moduleStatusList?.rotaryModule || false;
                     const emergency = moduleStatusList?.emergencyStopButton;
@@ -197,11 +210,13 @@ export const actions = {
                             toolHead,
                         })
                     );
-                    dispatch(actions.executeGcodeG54(series, headType));
-                    if (includes([WorkflowStatus.Running, WorkflowStatus.Paused], status)) {
+                    const inProgress = includes([WorkflowStatus.Running, WorkflowStatus.Paused], status);
+                    if (!mismatch && !(job.required && inProgress)) dispatch(actions.executeGcodeG54(series, headType));
+                    if (inProgress) {
                         controller
                             .emitEvent(CONNECTION_GET_GCODEFILE)
                             .once(CONNECTION_GET_GCODEFILE, (res) => {
+                                if (packet.connectionId && getState().workspace.observedSetup?.id !== packet.connectionId) return;
                                 const { msg: error, text: gcode } = res;
                                 if (error) {
                                     return;
@@ -241,7 +256,8 @@ export const actions = {
                     })
                 );
             },
-            'connection:close': () => {
+            'connection:close': (packet) => {
+                if (packet?.connectionId && !record(packet)) return;
                 dispatch(connectActions.resetMachineState());
             },
 
@@ -287,6 +303,7 @@ export const actions = {
             },
 
             'Marlin:state': (options) => {
+                if (!record(options)) return;
                 // Note: serialPort & Wifi -> for heartBeat
                 const { state } = options;
                 const { headType, pos, originOffset, headStatus, headPower, temperature, zFocus, isHomed, zAxisModule, laser10WErrorState } = state;
@@ -522,6 +539,7 @@ export const actions = {
              */
             // Only works for SM 2.0
             'machine:module-list': (options) => {
+                if (!record(options)) return;
                 const moduleList = options.moduleList;
 
                 dispatch(actions.updateState({
@@ -546,6 +564,7 @@ export const actions = {
              */
             // Only works for SM 2.0
             'machine:module-info': (options) => {
+                if (!record(options)) return;
                 const moduleInfo = options.moduleInfo;
                 const moduleList: Array<any> = getState().workspace.moduleList;
 

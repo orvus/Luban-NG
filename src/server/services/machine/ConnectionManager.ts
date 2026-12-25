@@ -60,6 +60,7 @@ const ensureRange = (value, min, max) => {
 };
 
 interface ConnectionOpenOptions {
+    connectionId?: string;
     connectionType: ConnectionType;
     address: string;
     port?: string;
@@ -113,6 +114,8 @@ class ConnectionManager {
     // Concrete channels expose many protocol methods not declared on the base Channel type.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     private channel: any = null;
+
+    private connectionId?: string;
 
     // connected machine instance to handle life cycle
     private machineInstance: MachineInstance = null;
@@ -285,6 +288,7 @@ class ConnectionManager {
      * Connection open.
      */
     public connectionOpen = async (socket: SocketServer, options: ConnectionOpenOptions) => {
+        this.connectionId = options.connectionId;
         // Cancel subscriptions
         if (this.channel) {
             this.unbindChannelEvents();
@@ -302,6 +306,7 @@ class ConnectionManager {
                 this.protocol = protocol;
             } else {
                 const detectedProtocol = await this.inspectNetworkProtocol(address);
+                if (this.connectionId !== options.connectionId) return;
                 this.protocol = detectedProtocol;
             }
 
@@ -317,6 +322,7 @@ class ConnectionManager {
         } else {
             const { port, baudRate } = options;
             const detectedProtocol = await this.inspectSerialPortProtocol(port, baudRate);
+            if (this.connectionId !== options.connectionId) return;
             this.protocol = detectedProtocol;
 
             if (this.protocol === SerialPortProtocol.SacpOverSerialPort) {
@@ -355,6 +361,7 @@ class ConnectionManager {
      * Connection close.
      */
     public connectionClose = async (socket: SocketServer, options: ConnectionCloseOptions) => {
+        this.connectionId = null;
         octo.onStop();
 
         if (!this.channel) {
@@ -649,6 +656,9 @@ class ConnectionManager {
     };
 
     public startGcode = async (socket: SocketServer, options) => {
+        const { connectionId } = this;
+        const stale = () => this.connectionId !== connectionId || (options.connectionId && options.connectionId !== connectionId);
+        if (stale()) return;
         const {
             headType, isRotate, toolHead, isLaserPrintAutoMode, materialThickness, laserFocalLength, renderName, eventName, materialThicknessSource
         } = options;
@@ -737,6 +747,7 @@ class ConnectionManager {
             // Move, Upload, Start
             Promise.all(promises)
                 .then((results) => {
+                    if (stale()) return;
                     const prepFailed = (results || []).some((result) => result && result.result !== 0);
                     if (prepFailed) {
                         log.error('startGcode: preparatory move failed; aborting job start.');
@@ -744,6 +755,7 @@ class ConnectionManager {
                         return;
                     }
                     this.channel.uploadGcodeFile(gcodeFilePath, headType, renderName, (msg) => {
+                        if (stale()) return;
                         log.info(`uploadGcodeFile result: ${msg}`);
                         if (msg) {
                             socket.emit(SocketEvent.StartGCode, { err: 'failed', text: msg || 'Failed to upload file' });
@@ -801,6 +813,7 @@ class ConnectionManager {
                 }
                 // Fixme: setTimeout cause some commands to be dropped
                 setTimeout(() => {
+                    if (stale()) return;
                     this.channel.command(socket, {
                         cmd: 'gcode:start',
                     });
@@ -836,6 +849,7 @@ G1 Z${pos.z}
     };
 
     public resumeGcode = async (socket: SocketServer, options, callback) => {
+        if (options.connectionId && options.connectionId !== this.connectionId) return;
         if (includes([NetworkProtocol.SacpOverTCP, NetworkProtocol.SacpOverUDP, SerialPortProtocol.SacpOverSerialPort], this.protocol)) {
             const success = await this.channel.resumeGcode(callback);
             if (success) {

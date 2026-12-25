@@ -26,6 +26,9 @@ import usePrevious from '../../../lib/hooks/previous';
 import i18n from '../../../lib/i18n';
 import log from '../../../lib/log';
 import UniApi from '../../../lib/uni-api';
+import store from '../../../store';
+import { selectedJob } from '../../../machines/a350-connection';
+import { reviewRun } from '../../pages/CncLaserShared/MountReview';
 import { Button } from '../../components/Buttons';
 import modalSmallHOC from '../../components/Modal/modal-small';
 import SvgIcon from '../../components/SvgIcon';
@@ -196,7 +199,14 @@ const WifiTransport: React.FC<FileTransferViewProps> = (props) => {
                 log.warn('File not found');
                 return;
             }
+            const review = await reviewRun(store.getState());
+            const valid = () => {
+                const job = selectedJob(store.getState());
+                return review ? job.gcodeFile === find && review.valid(job) : review === null && !job.required;
+            };
+            if (!valid()) return;
             await dispatch(gcodeActions.renderGcodeFile(find, false, true));
+            if (!valid()) return;
             await dispatch(workspaceActions.updateState({ activeGcodeFile: find }));
             await dispatch(workspaceActions.updateStateGcodeFileName(find.renderGcodeFileName || find.name));
 
@@ -233,15 +243,16 @@ const WifiTransport: React.FC<FileTransferViewProps> = (props) => {
                                 iconColor: '#FF4D4F',
                             });
                         } else if (status) {
+                            if (!valid()) return;
                             actions.onChangeMaterialThickness(thickness);
                             actions.onChangeMaterialThicknessSource('auto');
-                            controlActions.onCallBackRun();
+                            controlActions.onCallBackRun(review);
                         }
                     });
                 return;
             }
 
-            controlActions.onCallBackRun();
+            controlActions.onCallBackRun(review);
         },
 
         importFile: (fileObj) => {

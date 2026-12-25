@@ -21,7 +21,6 @@ import Channel, { CncChannelInterface, ExecuteGcodeResult, FileChannelInterface,
 import { ChannelEvent } from './ChannelEvent';
 import { deriveHeadStatus } from './laserState';
 
-let waitConfirm: boolean;
 const log = logger('machine:channels:SstpHttpChannel');
 
 
@@ -96,6 +95,7 @@ const _getResult = (err, res: request.Response): Result => {
 export type StateOptions = {
     headType?: string,
     toolHead?: string,
+    firmwareVersion?: string,
     series?: string
 };
 
@@ -134,6 +134,8 @@ class SstpHttpChannel extends Channel implements
 
     private state: StateOptions = {};
 
+    private connectionId?: string;
+
     private heartBeatWorker = null;
 
     private moduleSettings = null;
@@ -162,8 +164,10 @@ class SstpHttpChannel extends Channel implements
         this.isGcodeExecuting = false;
     };
 
-    public async connectionOpen(options: { address: string; host: string; token: string }): Promise<boolean> {
-        const { host, token } = options;
+    public async connectionOpen(options: { address: string; host: string; token: string; connectionId?: string }): Promise<boolean> {
+        const { host, token, connectionId } = options;
+        this.connectionId = connectionId;
+        this.state = {};
         this.host = host;
         this.token = token;
         this.init();
@@ -178,6 +182,10 @@ class SstpHttpChannel extends Channel implements
                 .timeout(3000)
                 .send(this.token ? `token=${this.token}` : '')
                 .end((err, res) => {
+                    if (connectionId !== this.connectionId) {
+                        resolve(false);
+                        return;
+                    }
                     if (res?.body?.token) {
                         this.token = res.body.token;
                     }
@@ -203,6 +211,8 @@ class SstpHttpChannel extends Channel implements
                     }
 
                     const { series } = data;
+                    const firmwareVersion = data.firmwareVersion || data.version;
+                    if (firmwareVersion) this.state.firmwareVersion = firmwareVersion;
                     const machine = findMachine(series);
                     this.state.series = machine ? machine.identifier : null;
 
@@ -286,6 +296,7 @@ class SstpHttpChannel extends Channel implements
     }
 
     public async connectionClose(options: { force: boolean }): Promise<boolean> {
+        this.connectionId = null;
         // TODO: cancel intervals on instance
         this.clearAllInterval();
         this.stopHeartBeat();
@@ -318,15 +329,17 @@ class SstpHttpChannel extends Channel implements
     public async startHeartbeat(): Promise<void> {
         this.stopHeartBeat();
 
-        waitConfirm = true;
+        const { connectionId } = this;
+        let waitConfirm = true;
         this.heartBeatWorker = workerManager.heartBeat([{
             host: this.host,
             token: this.token
         }], (result: any) => {
+            if (connectionId !== this.connectionId) return;
             if (result.status === 'offline') {
                 log.info(`[wifi connection offline]: msg=${result.msg}`);
                 this.clearAllInterval();
-                this.socket && this.socket.emit('connection:close');
+                this.socket && this.socket.emit('connection:close', { connectionId });
                 return;
             }
             const { data, code } = _getResult(null, result.res);
@@ -366,6 +379,7 @@ class SstpHttpChannel extends Channel implements
                 waitConfirm = false;
 
                 this.socket && this.socket.emit('connection:connected', {
+                    connectionId,
                     state,
                     err: state?.err,
                     type: ConnectionType.WiFi,
@@ -375,6 +389,7 @@ class SstpHttpChannel extends Channel implements
                 //     data: this.getGcodePrintingInfo(state)
                 // });
                 this.socket && this.socket.emit('Marlin:state', {
+                    connectionId,
                     state,
                     type: ConnectionType.WiFi,
                 });
@@ -581,6 +596,7 @@ class SstpHttpChannel extends Channel implements
      * Get module list.
      */
     public getModuleList = () => {
+        const { connectionId } = this;
         log.info('Get Module List...');
 
         request
@@ -591,6 +607,7 @@ class SstpHttpChannel extends Channel implements
                 const data = result?.data;
                 if (!err) {
                     this.socket && this.socket.emit('machine:module-list', {
+                        connectionId,
                         moduleList: data.moduleList || [],
                     });
                 }
@@ -601,6 +618,7 @@ class SstpHttpChannel extends Channel implements
      * Get module info.
      */
     public getModuleInfo = () => {
+        const { connectionId } = this;
         request
             .get(`${this.host}/api/v1/module_info?token=${this.token}`)
             .timeout(1000)
@@ -609,6 +627,7 @@ class SstpHttpChannel extends Channel implements
                 const data = result?.data;
                 if (!err) {
                     this.socket && this.socket.emit('machine:module-info', {
+                        connectionId,
                         moduleInfo: data.moduleInfo || [],
                     });
                 }

@@ -206,8 +206,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ isPopup, onClose, style, classNam
 
     // control machine work/stop and preview modal show, for wifiTransport widget
     const controlActions = {
-        onCallBackRun: () => {
-            workspaceVisualizerRef.actions.handleRun();
+        onCallBackRun: (review = null) => {
+            workspaceVisualizerRef.actions.handleRun(review);
         },
         onCallBackPause: () => {
             workspaceVisualizerRef.actions.handlePause();

@@ -614,6 +614,12 @@ export const processActions = {
                 thumbnail: gcodeFile.thumbnail,
                 renderGcodeFileName: renderGcodeFileName,
                 type: gcodeFile.header[';header_type'],
+                tool_head: gcodeFile.header[';tool_head'],
+                operations: gcodeFile.operations,
+                setup: {
+                    series: getState().machine.series,
+                    profile: getState().project[headType]?.hardwareProfile ?? null
+                },
                 work_speed: gcodeFile.header[';work_speed(mm/minute)'],
                 estimated_time: gcodeFile.header[';estimated_time(s)'],
 

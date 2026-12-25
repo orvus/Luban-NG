@@ -89,7 +89,6 @@ const JobStatusView: React.FC<JobStatusViewProps> = (props) => {
         try {
             switch (type) {
                 case 'run':
-                    setIsPausing(true);
                     controlActions.onCallBackRun();
                     break;
                 case 'pause':
