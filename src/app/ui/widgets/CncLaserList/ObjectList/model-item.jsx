@@ -33,7 +33,7 @@ ModelIcon.propTypes = {
 
 function ModelItem(
     {
-        model, visible, isSelected, styles, onSelect, onToggleVisible,
+        model, visible, isSelected, styles, onSelect, onToggleVisible, layer, layerVisible,
         locked = false, onToggleLocked,
         inProgress, placement, disabled = false,
     }
@@ -65,7 +65,7 @@ function ModelItem(
             <TipTrigger
                 key={model.modelID}
                 title={i18n._('key-PrintingCncLaser/ObjectList-Object')}
-                content={model.modelName}
+                content={`${model.modelName} · ${layer.name}`}
                 placement={placement || undefined}
                 visible={!hasChildren && tipVisible}
             >
@@ -87,7 +87,7 @@ function ModelItem(
                             'margin-left-8',
                             'sm-flex',
                         )}
-                        style={{ color: disabled ? '#D5D6D9' : '' }}
+                        style={{ color: disabled || !layerVisible || layer.locked || locked ? '#85888C' : '' }}
                         onClick={(event) => onSelect(model, event)}
                         onMouseEnter={() => {
                             setTipVisible(true);
@@ -97,6 +97,11 @@ function ModelItem(
                         }}
                     >
 
+                        <span
+                            className={styles['layer-marker']}
+                            style={{ backgroundColor: layerVisible ? layer.color : 'transparent', borderColor: layer.color }}
+                            title={layer.name}
+                        />
                         <ModelIcon name={svgName} model={model} disabled={disabled} />
 
                         <span className={classNames(styles['prefix-name'])}>
@@ -119,7 +124,7 @@ function ModelItem(
                     <SvgIcon
                         className="margin-right-8"
                         name={visible ? 'ShowNormal' : 'HideNormal'}
-                        title={visible ? i18n._('key-PrintingCncLaser/ObjectList-Hide') : i18n._('key-PrintingCncLaser/ObjectList-Show')}
+                        title={visible ? i18n._('key-CncLaser/Layers-Exclude object') : i18n._('key-CncLaser/Layers-Include object')}
                         color={visible ? '#545659' : '#B9BCBF'}
                         onClick={() => onToggleVisible(model)}
                         disabled={inProgress || disabled}
@@ -134,6 +139,8 @@ function ModelItem(
 
 ModelItem.propTypes = {
     model: PropTypes.object.isRequired,
+    layer: PropTypes.object.isRequired,
+    layerVisible: PropTypes.bool.isRequired,
     styles: PropTypes.object.isRequired,
     visible: PropTypes.bool.isRequired,
     isSelected: PropTypes.bool.isRequired,

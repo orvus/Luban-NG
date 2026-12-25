@@ -43,6 +43,7 @@ import {
 import CompoundOperation from '../../core/CompoundOperation';
 import OperationHistory from '../../core/OperationHistory';
 import log from '../../lib/log';
+import { drawingLayerOf, drawingToolsDisabled, editDrawingLayers, LayerChange, selectableLayerObjects } from '../../lib/drawing-layers';
 import { moveToInsertPosition } from '../../lib/object-order';
 import ProgressStatesManager, { PROCESS_STAGE, STEP_STAGE } from '../../lib/manager/ProgressManager';
 import workerManager from '../../lib/manager/workerManager';
@@ -58,6 +59,7 @@ import { NS } from '../../ui/SVGEditor/lib/namespaces';
 import ModelLoader from '../../ui/widgets/PrintingVisualizer/ModelLoader';
 import AddOperation2D from '../operation-history/AddOperation2D';
 import DeleteOperation2D from '../operation-history/DeleteOperation2D';
+import DrawingLayersOperation from '../operation-history/DrawingLayersOperation';
 import DrawDelete from '../operation-history/DrawDelete';
 import DrawLine from '../operation-history/DrawLine';
 import DrawStart from '../operation-history/DrawStart';
@@ -354,7 +356,7 @@ export const actions = {
             });
 
             controller.on('taskProgress:generateGcode', taskResult => {
-                if (headType !== taskResult.headType) {
+                if (headType !== taskResult.headType || !getState()[headType].isGcodeGenerating) {
                     return;
                 }
                 const { progressStatesManager } = getState()[headType];
@@ -1152,7 +1154,7 @@ export const actions = {
         dispatch(operationHistoryActions.setOperations(headType, operations));
 
         SVGActions.clearSelection();
-        SVGActions.addSelectedSvgModelsByModels([model], materials.isRotate);
+        SVGActions.addSelectedSvgModelsByModels([model], materials.isRotate, true);
 
         // A model saved with its eye closed opens hidden, like the eye in the
         // object list sets it. Hidden models are left out of the tool paths.
@@ -1173,6 +1175,9 @@ export const actions = {
         // second progress process that can stall preview.
         if (loadFrom !== LOAD_MODEL_FROM_OUTER || !processImageName) {
             dispatch(actions.processSelectedModel(headType));
+        }
+        if (!modelGroup.layerEditable(model)) {
+            SVGActions.clearSelection();
         }
         dispatch(
             actions.updateState(headType, {
@@ -1252,7 +1257,7 @@ export const actions = {
                 // A click goes through a locked model to the one below it.
                 return models
                     .filter(model => {
-                        return model.visible && !model.locked;
+                        return model.visible && !model.locked && modelGroup.layerEditable(model);
                     })
                     .sort((a, b) => {
                         return svgDateElemChilds.findIndex(elem => elem === b.elem) - svgDateElemChilds.findIndex(elem => elem === a.elem);
@@ -1823,12 +1828,14 @@ export const actions = {
         const { modelGroup, SVGActions } = getState()[headType];
         SVGActions.bringElementToFront(svgModel?.elem);
         modelGroup.bringSelectedModelToFront(svgModel);
+        modelGroup.syncDrawingCanvas(modelGroup.getSortedModelsByPositionZ());
     },
 
     sendSelectedModelToBack: headType => (dispatch, getState) => {
         const { modelGroup, SVGActions } = getState()[headType];
         SVGActions.sendElementToBack();
         modelGroup.sendSelectedModelToBack();
+        modelGroup.syncDrawingCanvas(modelGroup.getSortedModelsByPositionZ());
     },
 
     arrangeAllModels2D: headType => (dispatch, getState) => {
@@ -1861,6 +1868,9 @@ export const actions = {
     setModelLocked: (headType: HeadType, model, locked: boolean) => (dispatch, getState) => {
         const { modelGroup } = getState()[headType];
 
+        if (getState().project.general.opening) {
+            return;
+        }
         modelGroup.setModelLocked([model], locked);
         if (locked && modelGroup.getSelectedModelArray().includes(model)) {
             dispatch(actions.clearSelection(headType));
@@ -1875,6 +1885,9 @@ export const actions = {
     // has to be generated again.
     moveModelInList: (headType: HeadType, model, insertBefore: number) => (dispatch, getState) => {
         const { modelGroup, SVGActions } = getState()[headType];
+        if (getState().project.general.opening || !modelGroup.layerEditable(model)) {
+            return;
+        }
         const models: SvgModel[] = modelGroup.models;
         const order = moveToInsertPosition(models, models.indexOf(model), insertBefore);
         if (order === models) {
@@ -1898,54 +1911,53 @@ export const actions = {
         dispatch(baseActions.render(headType));
     },
 
-    hideSelectedModel: (headType, model) => (dispatch, getState) => {
+    // The canvas context menu resolves its layer from the current selection.
+    selectDrawingLayer: (headType: HeadType, layerID?: string) => (dispatch, getState) => {
+        const { modelGroup } = getState()[headType];
+        if (drawingToolsDisabled(getState().project.general.opening, getState()[headType])) {
+            return;
+        }
+        const { drawingLayers, selectedModelArray, models } = modelGroup;
+        const id = layerID || (selectedModelArray.length === 1 ? drawingLayerOf(drawingLayers, selectedModelArray[0]).id : null);
+        const selection = selectableLayerObjects(drawingLayers, models, id);
+        if (selection.length) {
+            dispatch(actions.selectModels(headType, selection));
+        }
+    },
+
+    changeDrawingLayers: (headType: HeadType, change: LayerChange) => (dispatch, getState) => {
         const { modelGroup, SVGActions } = getState()[headType];
-        const svgElements = SVGActions.svgContentGroup.getSelected();
-
-        modelGroup.hideSelectedModel();
-        SVGActions.hideSelectedElement();
-
-        const operation = new VisibleOperation2D({
-            svgTarget: svgElements,
-            svgActions: SVGActions,
-            target: model,
-            visible: false
-        });
+        if (drawingToolsDisabled(getState().project.general.opening, getState()[headType])) {
+            return;
+        }
+        const from = modelGroup.drawingLayers;
+        const to = editDrawingLayers(from, change, modelGroup.models, modelGroup.selectedModelArray);
+        if (from === to) {
+            return;
+        }
+        const operation = new DrawingLayersOperation({ modelGroup, svgActions: SVGActions, from, to });
+        operation.redo();
         const operations = new CompoundOperation();
         operations.push(operation);
-
         dispatch(operationHistoryActions.setOperations(headType, operations));
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
-        dispatch(actions.resetProcessState(headType));
         dispatch(baseActions.render(headType));
     },
 
-    showSelectedModel: (headType, model) => (dispatch, getState) => {
+    setObjectVisibility: (headType, model, visible: boolean) => (dispatch, getState) => {
         const { modelGroup, SVGActions } = getState()[headType];
-        const svgElements = SVGActions.svgContentGroup.getSelected();
-
-        modelGroup.showSelectedModel();
-        SVGActions.showSelectedElement();
-        // SVGActions.updateTransformation(modelGroup.getSelectedModel().transformation);
+        if (drawingToolsDisabled(getState().project.general.opening, getState()[headType]) || !modelGroup.models.includes(model) || model.visible === visible) {
+            return;
+        }
         const operation = new VisibleOperation2D({
-            svgTarget: svgElements,
             svgActions: SVGActions,
             target: model,
-            visible: true
+            visible,
+            updateOutput: patch => dispatch(baseActions.updateState(headType, patch))
         });
+        operation.redo();
         const operations = new CompoundOperation();
         operations.push(operation);
-
         dispatch(operationHistoryActions.setOperations(headType, operations));
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
         dispatch(actions.resetProcessState(headType));
         dispatch(baseActions.render(headType));
     },
@@ -3568,21 +3580,23 @@ export const actions = {
                         height,
                         vertexPoints: model.vertexPoints,
                         // The worker skips models that are not visible; box select skips locked ones too.
-                        visible: model.visible && !model.locked
+                        visible: model.visible && !model.locked && modelGroup.layerEditable(model)
                     };
                 }),
                 onlyContainSelect,
                 size
             },
             indexs => {
-                if (indexs.length > 0) {
-                    let selectedEles = [];
-                    const selectedModels = indexs.map(index => {
-                        selectedEles = [...selectedEles, models[index].elem];
-                        dispatch(actions.bringSelectedModelToFront(headType, models[index]));
-                        return models[index];
-                    });
+                // A late worker result must not select a now hidden or locked
+                // object, or bring a model forward and change saved machining order.
+                if (models !== modelGroup.models) {
+                    return;
+                }
+                const selectedModels = indexs.map(index => models[index])
+                    .filter(model => model?.visible && !model.locked && modelGroup.layerEditable(model));
+                if (selectedModels.length) {
                     SVGActions.setSelectedSvgModelsByModels(selectedModels);
+                    dispatch(baseActions.render(headType));
                 } else {
                     dispatch(actions.clearSelection(headType));
                 }

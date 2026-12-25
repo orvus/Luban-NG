@@ -78,6 +78,7 @@ interface VisualizerProps {
     SVGCanvasExt: object;
     // func
     selectAllElements: () => void;
+    selectDrawingLayer: () => void;
     cut: () => void;
     copy: () => void;
     paste: () => void;
@@ -179,6 +180,7 @@ class Visualizer extends React.Component<VisualizerProps> {
         SVGCanvasExt: PropTypes.object,
         // func
         selectAllElements: PropTypes.func.isRequired,
+        selectDrawingLayer: PropTypes.func.isRequired,
         cut: PropTypes.func.isRequired,
         copy: PropTypes.func.isRequired,
         paste: PropTypes.func.isRequired,
@@ -715,6 +717,12 @@ class Visualizer extends React.Component<VisualizerProps> {
                                 onClick: this.actions.duplicateSelectedModel
                             },
                             {
+                                type: 'item',
+                                label: i18n._('key-CncLaser/Layers-Select layer'),
+                                disabled: contextMenuDisabled || this.props.selectedModelArray.length !== 1 || this.props.page !== PAGE_EDITOR,
+                                onClick: this.props.selectDrawingLayer
+                            },
+                            {
                                 type: 'separator'
                             },
                             {
@@ -906,6 +914,7 @@ const mapDispatchToProps = (dispatch) => {
         copy: () => dispatch(editorActions.copy('cnc')),
         paste: () => dispatch(editorActions.paste('cnc')),
         onCreateElement: (element) => dispatch(editorActions.createModelFromElement('cnc', element)),
+        selectDrawingLayer: () => dispatch(editorActions.selectDrawingLayer('cnc')),
         selectAllElements: () => dispatch(editorActions.selectAllElements('cnc')),
         onSelectElements: (elements) => dispatch(editorActions.selectElements('cnc', elements)),
         onClearSelection: () => dispatch(editorActions.clearSelection('cnc')),

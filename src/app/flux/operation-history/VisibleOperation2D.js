@@ -1,58 +1,32 @@
 import Operation from '../../core/Operation';
+import { invalidateGcode } from '../editor/gcode-generation';
 
+// The object eye retains its historical meaning for fabrication. Do not select
+// an off-screen object just to exclude it, or change any other selected model.
 export default class VisibleOperation2D extends Operation {
-    state = {};
-
     constructor(state) {
         super();
-        this.state = {
-            svgActions: null,
-            svgTarget: null,
-            target: null,
-            visible: true,
-            ...state
-        };
+        this.state = state;
     }
 
     redo() {
-        const model = this.state.target;
-        const modelGroup = model.modelGroup;
-        const selectedElement = this.state.svgTarget;
-        const visible = this.state.visible;
-        const svgActions = this.state.svgActions;
-
-        model.visible = visible;
-        model.meshObject.visible = visible;
-        modelGroup.models = [...modelGroup.models]; // trigger <ModelItem> component to show the unselected model
-        modelGroup.modelChanged();
-        svgActions.clearSelection();
-
-        selectedElement.visible = visible;
-        if (visible) {
-            selectedElement.setAttribute('display', 'inherit');
-        } else {
-            selectedElement.setAttribute('display', 'none');
-        }
+        this.apply(this.state.visible);
     }
 
     undo() {
-        const model = this.state.target;
-        const modelGroup = model.modelGroup;
-        const selectedElement = this.state.svgTarget;
-        const visible = !this.state.visible;
-        const svgActions = this.state.svgActions;
+        this.apply(!this.state.visible);
+    }
 
-        model.visible = visible;
-        model.meshObject.visible = visible;
-        modelGroup.models = [...modelGroup.models]; // trigger <ModelItem> component to show the unselected model
-        modelGroup.modelChanged();
-        svgActions.clearSelection();
-
-        selectedElement.visible = visible;
-        if (visible) {
-            selectedElement.setAttribute('display', 'inherit');
-        } else {
-            selectedElement.setAttribute('display', 'none');
+    apply(visible) {
+        const { target, svgActions } = this.state;
+        const { modelGroup, elem } = target;
+        this.state.updateOutput(invalidateGcode(modelGroup));
+        if (modelGroup.selectedModelArray.includes(target)) {
+            svgActions.clearSelection();
         }
+        modelGroup.setModelVisibility([target], visible);
+        elem.visible = visible;
+        elem.setAttribute('visibility', visible ? 'visible' : 'hidden');
+        modelGroup.modelChanged();
     }
 }

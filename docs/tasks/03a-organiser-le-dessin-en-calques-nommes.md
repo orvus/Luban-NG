@@ -1,6 +1,6 @@
 # 03A — Organiser le dessin en calques nommés
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -31,6 +31,12 @@ Structurer un dessin complexe sans confondre l’ordre d’affichage, la sélect
 ## Point de vigilance
 
 Le masquage d’un dessin pourrait être interprété comme une exclusion de fabrication. Montrer les deux états et la liste finale des objets usinés.
+
+## Vérification de la branche
+
+[Recette, captures et limites de la validation des calques](../validation-03a.md)
+
+Les contrôles automatisés couvrent la géométrie, l’historique, les parcours actifs et l’aller-retour JSON. La recette complète dans l’application reste ouverte, notamment pour l’enregistrement puis la réouverture d’une archive.
 
 ## Points d’entrée
 

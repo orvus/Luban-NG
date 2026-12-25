@@ -3,10 +3,12 @@ import React, { useEffect, useCallback, useRef, useState } from 'react';
 import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 
 import { actions as editorActions } from '../../../../flux/editor';
+import { drawingLayerOf, drawingToolsDisabled, layerEditable, layerOnScreen } from '../../../../lib/drawing-layers';
 import i18n from '../../../../lib/i18n';
 import modal from '../../../../lib/modal';
 import styles from '../styles.styl';
 import useListResize, { ResizeFunction } from '../useListResize';
+import DrawingLayersPanel from './DrawingLayersPanel';
 import ModelItem from './model-item';
 
 
@@ -75,11 +77,12 @@ const dropMarkAt = (rowsElement: HTMLElement, clientY: number): DropMark => {
 
 const ObjectListBox: React.FC<ObjectListBoxProps> = ({ headType }) => {
     const selectedModelArray = useSelector(state => state[headType].modelGroup?.selectedModelArray);
+    const layers = useSelector(state => state[headType].modelGroup.drawingLayers);
+    const disabled = useSelector(state => drawingToolsDisabled(state.project.general.opening, state[headType]));
     const models = useSelector(state => state[headType]?.modelGroup?.models);
     // The row last clicked without Shift: one end of a Shift+click range.
     const rangeAnchorRef = useRef(null);
 
-    const inProgress = useSelector(state => state[headType]?.inProgress, shallowEqual);
     const previewFailed = useSelector(state => state[headType]?.previewFailed, shallowEqual);
 
     const dispatch = useDispatch();
@@ -89,6 +92,9 @@ const ObjectListBox: React.FC<ObjectListBoxProps> = ({ headType }) => {
     } = useListResize<ListSize>(SIZE_STORE_KEY, DEFAULT_SIZE, clampSize);
 
     const onSelectItem = useCallback((model, event) => {
+        if (disabled || !layerEditable(layers, model)) {
+            return;
+        }
         // Ctrl+click (Cmd+click on macOS) adds or removes one model. Shift+click
         // selects every visible model from the anchor row to this one. Without an
         // anchor in the list, a single selected model is the anchor.
@@ -113,14 +119,14 @@ const ObjectListBox: React.FC<ObjectListBoxProps> = ({ headType }) => {
             const to = listModels.indexOf(model);
             const range = listModels
                 .slice(Math.min(from, to), Math.max(from, to) + 1)
-                .filter(item => item.visible !== false);
+                .filter(item => item.visible !== false && layerEditable(layers, item));
             dispatch(editorActions.selectModels(headType, range));
             return;
         }
 
         rangeAnchorRef.current = model;
         dispatch(editorActions.selectTargetModel(headType, model, isMultiSelect));
-    }, [dispatch, headType, models, selectedModelArray]);
+    }, [dispatch, disabled, headType, layers, models, selectedModelArray]);
 
     // Drag a row by its name to change the order. The list order is the laser
     // order inside a tool path and the stack on the canvas, first at the bottom.
@@ -133,11 +139,11 @@ const ObjectListBox: React.FC<ObjectListBoxProps> = ({ headType }) => {
         const target = event.target as HTMLElement;
         const row = target.closest<HTMLElement>('[data-model-id]');
         // Only the name part starts a drag; the lock and the eye stay buttons.
-        if (event.button !== 0 || inProgress || !row || !target.closest('a')) {
+        if (event.button !== 0 || disabled || !row || !target.closest('a')) {
             return;
         }
         const model = models.find((item) => item.modelID === row.dataset.modelId);
-        if (model) {
+        if (model && layerEditable(layers, model)) {
             rowDragRef.current = { model, pointerId: event.pointerId, startY: event.clientY, active: false };
         }
     };
@@ -186,13 +192,7 @@ const ObjectListBox: React.FC<ObjectListBoxProps> = ({ headType }) => {
 
     const actions = {
         onClickModelHideBox(model) {
-            const visible = model.visible;
-            dispatch(editorActions.selectTargetModel(headType, model));
-            if (visible) {
-                dispatch(editorActions.hideSelectedModel(headType, model));
-            } else {
-                dispatch(editorActions.showSelectedModel(headType, model));
-            }
+            dispatch(editorActions.setObjectVisibility(headType, model, !model.visible));
         },
         onClickModelLockBox(model) {
             dispatch(editorActions.setModelLocked(headType, model, !model.locked));
@@ -239,6 +239,13 @@ const ObjectListBox: React.FC<ObjectListBoxProps> = ({ headType }) => {
                 className={styles['object-list-box']}
                 style={{ maxHeight: shownSize.height }}
             >
+                <DrawingLayersPanel
+                    headType={headType}
+                    state={layers}
+                    models={allModels}
+                    selection={selectedModelArray}
+                    disabled={disabled}
+                />
                 <div
                     ref={rowsRef}
                     className={classNames('padding-vertical-4', styles['object-list-rows'], { [styles.dragging]: !!dropMark })}
@@ -252,8 +259,11 @@ const ObjectListBox: React.FC<ObjectListBoxProps> = ({ headType }) => {
                     )}
                     {
                         allModels && allModels.map((model) => {
+                            const layer = drawingLayerOf(layers, model);
                             return (
                                 <ModelItem
+                                    layer={layer}
+                                    layerVisible={layerOnScreen(layers, layer)}
                                     model={model}
                                     key={model.modelID}
                                     visible={model.visible}
@@ -263,7 +273,7 @@ const ObjectListBox: React.FC<ObjectListBoxProps> = ({ headType }) => {
                                     onToggleVisible={actions.onClickModelHideBox}
                                     locked={model.locked}
                                     onToggleLocked={actions.onClickModelLockBox}
-                                    inProgress={inProgress}
+                                    inProgress={disabled}
                                     placement="right"
                                 />
                             );

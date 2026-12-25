@@ -26,6 +26,7 @@ import { CylinderWorkpieceReference, OriginType, RectangleWorkpieceReference, co
 import { HEAD_CNC, HEAD_LASER, HEAD_PRINTING, SINGLE_EXTRUDER_TOOLHEAD_FOR_SM2 } from '../../constants/machines';
 import CompoundOperation from '../../core/CompoundOperation';
 import { checkIsGCodeFile, checkIsSnapmakerProjectFile } from '../../lib/check-name';
+import { readDrawingLayers } from '../../lib/drawing-layers';
 import { waitForEditorReady } from '../../lib/editor-ready';
 import { logModuleVisit } from '../../lib/gaEvent';
 import i18n from '../../lib/i18n';
@@ -44,6 +45,7 @@ import ProfileOperation from '../operation-history/ProfileOperation';
 import { actions as printingActions } from '../printing';
 import { synchronizeMeshFile } from '../printing/actions-mesh';
 import { actions as workspaceActions } from '../workspace';
+import { ACTION_UPDATE_STATE, withProjectOpening } from './opening';
 
 import ThreeModel from '../../models/ThreeModel';
 
@@ -89,7 +91,6 @@ const INITIAL_STATE = {
         opening: false,
     },
 };
-const ACTION_UPDATE_STATE = 'EDITOR_ACTION_UPDATE_STATE';
 
 /**
  * A project file keeps each upload and the parsed copy of an SVG, but not the
@@ -196,6 +197,7 @@ export const actions = {
         envObj.version = pkg?.version;
         if (headType === HEAD_CNC || headType === HEAD_LASER) {
             const { materials, coordinateMode, coordinateSize, origin } = editorState;
+            envObj.drawingLayers = readDrawingLayers(modelGroup.drawingLayers, models, i18n._('key-CncLaser/Layers-Base'));
             envObj.materials = materials;
             envObj.origin = origin;
             envObj.coordinateMode = coordinateMode;
@@ -306,7 +308,9 @@ export const actions = {
         }
     },
 
-    onRecovery: (envHeadType, envObj, backendRecover = true, shouldSetFileName = true, isGuideTours = false) => async (dispatch, getState) => {
+    onRecovery: (
+        envHeadType, envObj, backendRecover = true, shouldSetFileName = true, isGuideTours = false
+    ) => withProjectOpening(async (dispatch, getState) => {
         const { progressStatesManager } = getState().printing;
         progressStatesManager.startProgress(PROCESS_STAGE.PRINTING_LOAD_MODEL);
         UniApi.Window.setOpenedFile();
@@ -358,7 +362,7 @@ export const actions = {
 
         await modState?.SVGActions?.svgContentGroup.removeAllElements();
         // eslint-disable-next-line prefer-const
-        let { models, toolpaths, materials, origin, coordinateMode, coordinateSize, machineInfo, ...restState } = envObj;
+        let { models, toolpaths, drawingLayers, materials, origin, coordinateMode, coordinateSize, machineInfo, ...restState } = envObj;
         if (envHeadType === HEAD_CNC || envHeadType === HEAD_LASER) {
             if (materials) {
                 // For old project file, it may have x = 0 and y = 0
@@ -462,6 +466,16 @@ export const actions = {
         const promiseArray = [];
         dispatch(actions.recoverModels(promiseArray, modActions, models, envHeadType, isGuideTours));
 
+        if (envHeadType === HEAD_CNC || envHeadType === HEAD_LASER) {
+            // Let the legacy importer restore object eyes and finish processing
+            // each source before applying display-only state to the SVG nodes.
+            await Promise.all(promiseArray);
+            modelGroup.setDrawingLayers(readDrawingLayers(drawingLayers, modelGroup.models, i18n._('key-CncLaser/Layers-Base')));
+            if (modelGroup.selectedModelArray.some(model => model.locked || !modelGroup.layerEditable(model))) {
+                modState.SVGActions.clearSelection();
+            }
+        }
+
         // Create tool paths
         const { toolPathGroup } = modState;
         if (toolPathGroup && toolPathGroup.toolPaths && toolPathGroup.toolPaths.length) {
@@ -519,7 +533,7 @@ export const actions = {
         Promise.all(promiseArray).then(() => {
             dispatch(actions.afterOpened(envHeadType));
         }).catch(log.error);
-    },
+    }, backendRecover),
 
     exportFile: (targetFile, renderGcodeFileName = null) => async (dispatch) => {
         const tmpFile = `/Tmp/${targetFile}`;
@@ -657,10 +671,8 @@ export const actions = {
         dispatch(actions.autoSaveEnvironment(headType));
     },
 
-    openProject: (file, history, unReload = false, isGuideTours = false) => async (dispatch) => {
+    openProject: (file, history, unReload = false, isGuideTours = false) => withProjectOpening(async (dispatch) => {
         if (checkIsSnapmakerProjectFile(file.name)) {
-            dispatch(actions.updateState('general', { opening: true }));
-
             const formData = new FormData();
             let shouldSetFileName = true;
             if (!(file instanceof File)) {
@@ -739,13 +751,11 @@ export const actions = {
             } else {
                 await dispatch(actions.updateState(headType, { unSaved: true, openedFile: null }));
             }
-
-            dispatch(actions.updateState('general', { opening: false }));
         } else if (checkIsGCodeFile(file.name)) {
             dispatch(workspaceActions.uploadGcodeFile(file));
             history.push('/workspace');
         }
-    },
+    }, checkIsSnapmakerProjectFile(file.name)),
 
     startProject: (from, to, history, restartGuide = false, isRotate = false) => async (dispatch, getState) => {
         const newHeadType = getCurrentHeadType(to);

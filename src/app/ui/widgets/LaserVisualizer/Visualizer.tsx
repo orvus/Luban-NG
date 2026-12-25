@@ -67,6 +67,7 @@ interface VisualizerProps {
     origin: Origin;
 
     // actions
+    selectDrawingLayer: () => void;
     undo: () => void;
     redo: () => void;
 
@@ -115,6 +116,7 @@ class Visualizer extends React.Component<VisualizerProps> {
 
         // func
         selectAllElements: PropTypes.func.isRequired,
+        selectDrawingLayer: PropTypes.func.isRequired,
         cut: PropTypes.func.isRequired,
         copy: PropTypes.func.isRequired,
         paste: PropTypes.func.isRequired,
@@ -635,6 +637,12 @@ class Visualizer extends React.Component<VisualizerProps> {
                                 onClick: this.actions.duplicateSelectedModel
                             },
                             {
+                                type: 'item',
+                                label: i18n._('key-CncLaser/Layers-Select layer'),
+                                disabled: contextMenuDisabled || this.props.selectedModelArray.length !== 1 || this.props.page !== PAGE_EDITOR,
+                                onClick: this.props.selectDrawingLayer
+                            },
+                            {
                                 type: 'separator'
                             },
                             {
@@ -854,6 +862,7 @@ const mapDispatchToProps = (dispatch) => {
         copy: () => dispatch(editorActions.copy('laser')),
         paste: () => dispatch(editorActions.paste('laser')),
         onCreateElement: (element) => dispatch(editorActions.createModelFromElement('laser', element)),
+        selectDrawingLayer: () => dispatch(editorActions.selectDrawingLayer('laser')),
         selectAllElements: () => dispatch(editorActions.selectAllElements('laser')),
         onSelectElements: (elements) => dispatch(editorActions.selectElements('laser', elements)),
         onClearSelection: () => dispatch(editorActions.clearSelection('laser')),

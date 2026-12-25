@@ -20,6 +20,7 @@ import { makeSceneToast } from '../../ui/views/toasts/SceneToast';
 import definitionManager from '../manager/DefinitionManager';
 import DeleteToolPathOperation from '../operation-history/DeleteToolPathOperation';
 import { baseActions } from './actions-base';
+import { acceptGcodeResult, beginGcodeTask, invalidateGcode } from './gcode-generation';
 
 /* eslint-disable-next-line import/no-cycle */
 import { actions as operationHistoryActions } from '../operation-history';
@@ -596,8 +597,10 @@ export const processActions = {
                 motorMode = (setupCoordinateMethod === SetupCoordinateMethod.Manually || !isConnected) ? MotorPowerMode.SHUTAll : MotorPowerMode.STAYPOWER;
             }
 
+            const taskId = uuid();
+            beginGcodeTask(getState()[headType].modelGroup, taskId);
             controller.commitGcodeTask({
-                taskId: uuid(),
+                taskId,
                 headType: headType,
                 data: {
                     toolPaths,
@@ -615,6 +618,9 @@ export const processActions = {
 
     onGenerateGcode: (headType, taskResult) => async (dispatch, getState) => {
         const { modelGroup, toolPathGroup, progressStatesManager } = getState()[headType];
+        if (!acceptGcodeResult(modelGroup, taskResult.taskId)) {
+            return;
+        }
         const { toolPaths } = toolPathGroup;
         const suffix = headType === 'laser' ? '.nc' : '.cnc';
         const models = _.filter(modelGroup.getModels(), { visible: true });
@@ -897,12 +903,8 @@ export const processActions = {
         dispatch(baseActions.render(headType));
     },
 
-    clearGcodeFile: headType => dispatch => {
-        dispatch(
-            baseActions.updateState(headType, {
-                gcodeFile: null
-            })
-        );
+    clearGcodeFile: headType => (dispatch, getState) => {
+        dispatch(baseActions.updateState(headType, invalidateGcode(getState()[headType].modelGroup)));
         dispatch(baseActions.render(headType));
     },
 
