@@ -4,6 +4,7 @@
  */
 
 import EventEmitter from 'events';
+import { cuttingRadius } from '../../../shared/lib/cncCutter';
 import { flip, rotate, scale, translate } from '../../../shared/lib/SVGParser';
 import { previewCoordinates, previewGrid } from './cncPreviewGrid';
 import { svgToSegments } from './SVGFill';
@@ -109,7 +110,7 @@ export default class CNCToolPathGenerator extends EventEmitter {
             const radiusNeeded = (toolAngle === 180)
                 ? (toolShaftDiameter * 0.5)
                 : (targetDepth * Math.tan(toolAngle / 2 * Math.PI / 180));
-            const off = Math.min(radiusNeeded, toolShaftDiameter * 0.5);
+            const off = options.cutter ? cuttingRadius(options.cutter, targetDepth) : Math.min(radiusNeeded, toolShaftDiameter * 0.5);
 
             for (let i = 0; i < svg.shapes.length; i++) {
                 const shape = svg.shapes[i];
@@ -217,7 +218,8 @@ export default class CNCToolPathGenerator extends EventEmitter {
             targetDepth,
             toolAngle,
             toolDiameter,
-            toolShaftDiameter
+            toolShaftDiameter,
+            cutter: toolParams.cutter
         });
     }
 
@@ -454,7 +456,7 @@ export default class CNCToolPathGenerator extends EventEmitter {
         const radiusNeeded = (toolAngle === 180)
             ? (toolShaftDiameter * 0.5)
             : (targetDepth * Math.tan(toolAngle / 2 * Math.PI / 180));
-        const off = Math.min(radiusNeeded, toolShaftDiameter * 0.5);
+        const off = toolParams.cutter ? cuttingRadius(toolParams.cutter, targetDepth) : Math.min(radiusNeeded, toolShaftDiameter * 0.5);
         const offDesity = off * this.density;
 
         const { width, height, perimeter } = previewGrid(svg, this.density, off, this.isRotate ? Number(this.diameter) : null, reserve);
@@ -590,7 +592,7 @@ export default class CNCToolPathGenerator extends EventEmitter {
         const radiusNeeded = (toolAngle === 180)
             ? (toolShaftDiameter * 0.5)
             : (targetDepth * Math.tan(toolAngle / 2 * Math.PI / 180));
-        const off = Math.min(radiusNeeded, toolShaftDiameter * 0.5);
+        const off = toolParams.cutter ? cuttingRadius(toolParams.cutter, targetDepth) : Math.min(radiusNeeded, toolShaftDiameter * 0.5);
 
         translate(svg, off, off);
 

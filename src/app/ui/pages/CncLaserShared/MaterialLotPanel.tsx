@@ -4,6 +4,7 @@ import { isEqual } from 'lodash';
 import React, { useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { v4 as uuid } from 'uuid';
+import thumbnail from '../../../lib/thumbnail';
 
 import type { RootState } from '../../../flux/index.def';
 import { actions as projectActions } from '../../../flux/project';
@@ -30,24 +31,6 @@ const operations = () => ({
     'cnc.contour': i18n._('CNC contour'),
     'cnc.relief': i18n._('CNC relief')
 });
-
-async function thumbnail(file: File) {
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5000000) throw new Error();
-    const url = URL.createObjectURL(file);
-    try {
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-        const scale = Math.min(1, 200 / Math.max(image.width, image.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(image.width * scale));
-        canvas.height = Math.max(1, Math.round(image.height * scale));
-        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL('image/jpeg', 0.8);
-    } finally {
-        URL.revokeObjectURL(url);
-    }
-}
 
 type Props = {
     headType: Workshop;

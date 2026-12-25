@@ -1,4 +1,7 @@
+import type { Cutter } from './cncCutter';
+
 export type CncToolParams = {
+    cutter?: Cutter;
     definitionId?: string;
     definitionName?: string;
     toolType?: string;
@@ -56,6 +59,11 @@ export function cncToolsDiffer(
 ): boolean {
     const a = previous || {};
     const b = next || {};
+    if (a.cutter || b.cutter) {
+        if (!a.cutter || !b.cutter) return true;
+        const keys = Object.keys(a.cutter) as Array<keyof Cutter>;
+        return keys.some(key => a.cutter[key] !== b.cutter[key]);
+    }
     const aEmpty = TOOL_COMPARE_KEYS.every((key) => normalizeCompareValue(a[key]) === '');
     const bEmpty = TOOL_COMPARE_KEYS.every((key) => normalizeCompareValue(b[key]) === '');
     if (aEmpty && bEmpty) {
@@ -86,6 +94,7 @@ function formatOffset(offset: number): string {
 }
 
 function toolLabel(toolParams?: CncToolParams | null): string {
+    if (toolParams?.cutter) return toolParams.cutter.reference.replace(/[\r\n]/g, ' ');
     const name = toolParams?.definitionName;
     if (typeof name === 'string' && name.trim().length > 0) {
         return name.trim();

@@ -2,6 +2,7 @@ import { Machine } from '@snapmaker/luban-platform';
 import classNames from 'classnames';
 import React, { useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import CutterSelector from './CutterSelector';
 
 import { PAGE_EDITOR, PAGE_PROCESS } from '../../../constants';
 import { actions as editorActions } from '../../../flux/editor';
@@ -59,6 +60,7 @@ const RenderProjectRightView: React.FC<ProjectRightViewProps> = ({ headType, pag
         >
             <HardwareProfilePanel headType={headType} />
             <MaterialLotPanel headType={headType} />
+            {headType === 'cnc' && <CutterSelector />}
             <div className="background-color-white border-radius-8 margin-bottom-8 sm-flex-width overflow-y-auto">
                 <ReachPanel headType={headType} />
                 <Tabs

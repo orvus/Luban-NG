@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { throttle } from 'lodash';
+import { cuttingRadius, mountCutter } from '../../../../shared/lib/cncCutter';
 
 import { generateRandomPathName } from '../../../../shared/lib/random-utils';
 import SVGParser from '../../../../shared/lib/SVGParser';
@@ -34,7 +35,7 @@ const prepareGerberToolpath = (modelInfo) => {
     const copper = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
     const depth = Number(modelInfo.gcodeConfig && modelInfo.gcodeConfig.targetDepth) || DEFAULT_ISOLATION_DEPTH;
     const tool = modelInfo.toolParams || DEFAULT_VBIT;
-    const width = cuttingDiameter({
+    const width = tool.cutter ? 2 * cuttingRadius(tool.cutter, depth) : cuttingDiameter({
         toolDiameter: tool.toolDiameter,
         toolAngle: tool.toolAngle,
         toolType: tool.toolType,
@@ -102,6 +103,12 @@ const generateLaserToolPathFromEngine = async (allTasks, onProgress) => {
         const { taskId } = task;
         const warnings = [];
         for (const modelInfo of modelInfos) {
+            const cutter = modelInfo.toolParams?.cutter;
+            if (cutter !== undefined) {
+                const depth = Number(modelInfo.gcodeConfig?.targetDepth);
+                modelInfo.toolParams = mountCutter(modelInfo.toolParams, cutter);
+                if (!(depth > 0 && depth <= cutter.flute)) throw new Error('Check depth against the cutting length.');
+            }
             const warning = prepareGerberToolpath(modelInfo);
             if (warning && warnings.indexOf(warning) === -1) {
                 warnings.push(warning);
@@ -128,7 +135,7 @@ const generateLaserToolPathFromEngine = async (allTasks, onProgress) => {
             } else {
                 gcodeConfig.fillDensity = 1 / gcodeConfig.stepOver;
                 gcodeConfig.tabHeight -= gcodeConfig.targetDepth;
-                if (gcodeConfig.pathType === 'pocket' || gcodeConfig.pathType === 'fill') {
+                if (gcodeConfig.pathType === 'pocket' || gcodeConfig.pathType === 'fill' || (cutter && gcodeConfig.pathType === 'outline')) {
                     const pocketDiameter = vbitPocketDiameter(modelInfo.toolParams, gcodeConfig.targetDepth);
                     if (pocketDiameter != null && modelInfo.toolParams) {
                         modelInfo.toolParams = {
@@ -146,6 +153,11 @@ const generateLaserToolPathFromEngine = async (allTasks, onProgress) => {
                         };
                     }
                 }
+            }
+            if (cutter) {
+                // Lunar only needs numeric geometry. Keep the assembly in the project.
+                delete modelInfo.toolParams.cutter;
+                delete modelInfo.toolParams.presetGeometry;
             }
             modelInfo.toolpathFileName = generateRandomPathName('json');
             modelInfo.identifier = task.identifier;

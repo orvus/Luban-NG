@@ -1,8 +1,10 @@
+import { checkedCutter, cuttingRadius } from '../../../../shared/lib/cncCutter';
 import type { ToolParams } from './types';
 
 export type BitKind = 'flat' | 'ball' | 'vbit';
 
 export type BitProfile = {
+    cutter?: ToolParams['cutter'];
     kind: BitKind;
     /** Tip / cutting diameter (mm) */
     diameter: number;
@@ -26,6 +28,18 @@ function nameHint(toolParams: ToolParams): string {
  * toolType / name; only treat acute angles as V-bits when type isn't flat.
  */
 export function resolveBitProfile(toolParams: ToolParams = {}): BitProfile {
+    if (toolParams.cutter !== undefined) {
+        const c = checkedCutter(toolParams.cutter);
+        return {
+            cutter: c,
+            kind: c.kind,
+            diameter: c.diameter,
+            radius: c.diameter / 2,
+            shaftDiameter: c.shank,
+            shaftRadius: c.shank / 2,
+            angleDeg: c.kind === 'vbit' ? c.angle : null
+        };
+    }
     const diameter = Number(toolParams.toolDiameter) > 0
         ? Number(toolParams.toolDiameter)
         : DEFAULT_DIAMETER;
@@ -68,6 +82,7 @@ export function resolveBitProfile(toolParams: ToolParams = {}): BitProfile {
  */
 export function radiusAtHeightAboveTip(profile: BitProfile, heightAboveTip: number): number {
     const h = Math.max(0, heightAboveTip);
+    if (profile.cutter) return cuttingRadius(profile.cutter, h);
     if (profile.kind === 'flat') {
         return profile.radius;
     }

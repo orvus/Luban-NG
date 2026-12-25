@@ -4,6 +4,7 @@ import { useDispatch, useSelector, shallowEqual } from 'react-redux';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { isNull, cloneDeep } from 'lodash';
+import CutterSelector from '../../pages/CncLaserShared/CutterSelector';
 import i18n from '../../../lib/i18n';
 import { actions as editorActions } from '../../../flux/editor';
 import Anchor from '../../components/Anchor';
@@ -382,7 +383,17 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
                     <span className="sm-flex-width main-text-normal">{i18n._('key-unused-General Parameters')}</span>
                 </div>
                 <div className="padding-horizontal-16">
-                    {toolPath.headType === HEAD_CNC && currentToolDefinition && (
+                    {toolPath.headType === HEAD_CNC && (
+                        <CutterSelector
+                            toolPath={toolPath}
+                            onChange={change => {
+                                const next = { ...toolPath, ...change };
+                                setToolPath(next);
+                                dispatch(editorActions.saveToolPath(headType, next));
+                            }}
+                        />
+                    )}
+                    {toolPath.headType === HEAD_CNC && currentToolDefinition && toolPath.toolParams?.cutter === undefined && (
                         <ToolSelector
                             toolDefinition={currentToolDefinition}
                             setCurrentToolDefinition={handleSelectorChange}

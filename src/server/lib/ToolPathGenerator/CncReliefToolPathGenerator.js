@@ -1,5 +1,6 @@
 import Jimp from 'jimp';
 import EventEmitter from 'events';
+import { checkedCutter } from '../../../shared/lib/cncCutter';
 import Normalizer from './Normalizer';
 import { round } from '../../../shared/lib/utils';
 import XToBToolPath from '../ToolPath/XToBToolPath';
@@ -247,6 +248,14 @@ export default class CncReliefToolPathGenerator extends EventEmitter {
 
     _calculateCollisionOffsetOffsetZ = (offsetX) => {
         const { toolDiameter, toolAngle, toolShaftDiameter } = this.toolParams;
+        if (this.toolParams.cutter) {
+            const c = checkedCutter(this.toolParams.cutter);
+            const radius = c.diameter / 2;
+            if (offsetX > radius) return -1;
+            if (c.kind === 'ball') return radius - Math.sqrt(radius * radius - offsetX * offsetX);
+            if (c.kind === 'flat') return 0;
+            return Math.max(0, offsetX - c.tip / 2) / Math.tan(c.angle * Math.PI / 360);
+        }
         if (offsetX <= toolDiameter / 2) {
             return 0;
         }
@@ -266,7 +275,8 @@ export default class CncReliefToolPathGenerator extends EventEmitter {
         const width = data.length;
         const height = data[0].length;
 
-        const count = Math.round(toolShaftDiameter / 2 * this.density);
+        const cutterWidth = this.toolParams.cutter?.diameter || toolShaftDiameter;
+        const count = Math.round(cutterWidth / 2 * this.density);
 
         const depth = this.imageInitalZ - this.imageFinalZ;
 

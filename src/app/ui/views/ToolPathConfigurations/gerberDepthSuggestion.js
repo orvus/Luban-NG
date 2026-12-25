@@ -38,8 +38,11 @@ const angleText = (angle) => {
 // Depth to offer under Target Depth, for the bit currently selected.
 const gerberDepthSuggestion = (toolPath, modelGroup, definition) => {
     const gap = finestGapOf(toolPath, modelGroup);
-    const tool = toolFromDefinition(definition);
-    const depth = recommendedIsolationDepth(tool, gap);
+    const cutter = toolPath?.toolParams?.cutter;
+    if (cutter && cutter.kind !== 'vbit') return null;
+    const tool = cutter ? toolPath.toolParams : toolFromDefinition(definition);
+    const depth = recommendedIsolationDepth(tool, cutter ? gap - cutter.tip : gap);
+    if (cutter && depth > cutter.flute) return null;
     if (depth == null) {
         return null;
     }

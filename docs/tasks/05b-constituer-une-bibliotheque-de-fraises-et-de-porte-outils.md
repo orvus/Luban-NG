@@ -1,6 +1,6 @@
 # 05B — Constituer une bibliothèque de fraises et de porte-outils
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -20,8 +20,8 @@ Choisir la fraise montée sur le module CNC 200 W et partager sa géométrie ent
 
 ## Critères d’acceptation
 
-- [ ] Deux fraises de même diamètre et de longueurs utiles différentes restent identifiables séparément. La fiche de l’opération affiche la référence et la sortie retenues.
-- [ ] Pour une fraise en V de 90° à pointe théorique nulle, la largeur à 1 mm de profondeur vaut 2 mm si la géométrie de l’outil le permet.
+- [x] Deux fraises de même diamètre et de longueurs utiles différentes restent identifiables séparément. La fiche de l’opération affiche la référence et la sortie retenues.
+- [x] Pour une fraise en V de 90° à pointe théorique nulle, la largeur à 1 mm de profondeur vaut 2 mm si la géométrie de l’outil le permet.
 
 ## Tests et recette
 
@@ -31,6 +31,8 @@ Choisir la fraise montée sur le module CNC 200 W et partager sa géométrie ent
 ## Point de vigilance
 
 Le diamètre de queue ne doit jamais servir de largeur de coupe par défaut sur une fraise en V. Signaler les données insuffisantes.
+
+[Recette, captures et limites de la bibliothèque de fraises](../validation-05b.md)
 
 ## Points d’entrée
 

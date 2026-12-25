@@ -1,4 +1,5 @@
 import EventEmitter from 'events';
+import { checkedCutter } from '../../../../shared/lib/cncCutter';
 import { Vector2 } from '../../../../shared/lib/math/Vector2';
 import { CutAngle } from '../../MeshProcess/CutAngles';
 import { round } from '../../../../shared/lib/utils';
@@ -32,9 +33,10 @@ export default class CncMeshLinkageToolPathGenerator extends EventEmitter {
         this.initialZ = diameter / 2 + safetyHeight;
         this.toolPath = new ToolPath({ isRotate, diameter: diameter });
 
-        this.toolDiameter = toolDiameter;
-        this.toolAngle = toolAngle;
-        this.toolShaftDiameter = toolShaftDiameter;
+        const cutter = toolParams.cutter && checkedCutter(toolParams.cutter);
+        this.toolDiameter = cutter?.kind === 'vbit' ? cutter.tip : toolDiameter;
+        this.toolAngle = cutter?.angle || toolAngle;
+        this.toolShaftDiameter = cutter?.diameter || toolShaftDiameter;
     }
 
     _generateHullPolygonCutPath(convexHullPolygon) {

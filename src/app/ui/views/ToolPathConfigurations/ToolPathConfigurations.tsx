@@ -4,6 +4,8 @@ import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import _ from 'lodash';
+import { operationError } from '../../../lib/cutter-library';
+import { mountCutter, presetOf } from '../../../../shared/lib/cncCutter';
 import modal from '../../../lib/modal';
 import styles from './styles.styl';
 import { PROCESS_MODE_VECTOR } from '../../../constants';
@@ -61,6 +63,7 @@ interface ToolPathConfigurationsProps {
 
 const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpath, onClose, headType }) => {
     const toolDefinitions = useSelector(state => state[headType]?.toolDefinitions, shallowEqual);
+    const machine = useSelector(state => state.machine);
     const laserToolHead = useSelector(state => state?.machine?.toolHead?.laserToolhead, shallowEqual);
     const dispatch = useDispatch();
 
@@ -74,7 +77,8 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
      * }
      **/
     const updateActiveToolDefinition = async (toolPath) => {
-        const { toolParams, gcodeConfig } = toolPath;
+        const { gcodeConfig } = toolPath;
+        const toolParams = presetOf(toolPath.toolParams || {});
         const activeToolDefinition = _.cloneDeep(currentToolDefinition);
 
         const oldTooldefinition = toolDefinitions?.find((d) => {
@@ -95,7 +99,7 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
                 if (newSettings.work_speed) newSettings.work_speed.default_value = gcodeConfig?.workSpeed;
                 if (newSettings.step_down) newSettings.step_down.default_value = gcodeConfig?.stepDown;
                 if (newSettings.step_over) newSettings.step_over.default_value = gcodeConfig?.stepOver;
-                if (newSettings.tool_type) newSettings.tool_type.default_value = gcodeConfig?.toolType;
+                if (newSettings.tool_type) newSettings.tool_type.default_value = toolParams.toolType || gcodeConfig?.toolType;
                 if (newSettings.tool_extension_enabled) newSettings.tool_extension_enabled.default_value = gcodeConfig?.toolExtensionEnabled;
             }
             if (headType === HEAD_LASER) {
@@ -202,6 +206,7 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
             onClose && onClose();
         },
         async saveToolPath() {
+            if (headType === HEAD_CNC && operationError(toolPath, machine.series, machine.toolHead?.cncToolhead)) return;
             const toolParams = {};
             const gcodeConfig = {
                 ...toolPath.gcodeConfig
@@ -236,6 +241,13 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
                 }
             }
 
+            if (headType === HEAD_CNC && toolPath.toolParams?.toolChangeZOffset !== undefined) {
+                toolParams.toolChangeZOffset = toolPath.toolParams.toolChangeZOffset;
+            }
+            if (headType === HEAD_CNC && toolPath.toolParams?.cutter) {
+                Object.assign(toolParams, mountCutter(toolParams, toolPath.toolParams.cutter));
+                gcodeConfig.toolType = toolParams.toolType;
+            }
             const newToolPath = {
                 ...toolPath,
                 gcodeConfig,

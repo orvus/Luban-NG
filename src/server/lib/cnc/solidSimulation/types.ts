@@ -1,3 +1,5 @@
+import type { Cutter } from '../../../../shared/lib/cncCutter';
+
 export type Vec3 = { x: number; y: number; z: number };
 
 export type ToolCommand = {
@@ -13,6 +15,7 @@ export type ToolCommand = {
 };
 
 export type ToolParams = {
+    cutter?: Cutter;
     toolType?: string;
     toolDiameter?: number;
     toolAngle?: number;

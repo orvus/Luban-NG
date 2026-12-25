@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { connect } from 'react-redux';
 import { cloneDeep } from 'lodash';
+import CutterSelector from '../../../pages/CncLaserShared/CutterSelector';
 import Select from '../../../components/Select';
 import {
     CNC_MESH_SLICE_MODE_LINKAGE, CNC_MESH_SLICE_MODE_ROTATION,
@@ -332,14 +333,17 @@ class CncParameters extends PureComponent {
                             />
                             <span>{i18n._('key-Cnc/ToolpathParameters-Tool')}</span>
                         </div>
-                        <ToolSelector
-                            toolDefinition={this.props.activeToolDefinition}
-                            toolDefinitions={this.props.toolDefinitions}
-                            setCurrentToolDefinition={this.props.setCurrentToolDefinition}
-                            isModifiedDefinition={this.props.isModifiedDefinition}
-                            setCurrentValueAsProfile={this.props.setCurrentValueAsProfile}
-                            isModel={isModel}
-                        />
+                        <CutterSelector toolPath={toolPath} onChange={this.props.updateToolPath} />
+                        {toolPath.toolParams?.cutter === undefined && (
+                            <ToolSelector
+                                toolDefinition={this.props.activeToolDefinition}
+                                toolDefinitions={this.props.toolDefinitions}
+                                setCurrentToolDefinition={this.props.setCurrentToolDefinition}
+                                isModifiedDefinition={this.props.isModifiedDefinition}
+                                setCurrentValueAsProfile={this.props.setCurrentValueAsProfile}
+                                isModel={isModel}
+                            />
+                        )}
                         <ToolParameters
                             settings={toolDefinitionTool}
                             updateToolConfig={this.props.updateToolConfig}

@@ -280,3 +280,44 @@ async function checkExport(t, headType) {
 ['laser', 'cnc'].forEach(headType => {
     test(`03B | ${headType} A350 export follows active order after moving a layer and reopening`, t => checkExport(t, headType));
 });
+
+test('05B | changing a mounted cutter survives history and reopening without stale results', t => {
+    const { mountCutter } = require('../src/shared/lib/cncCutter');
+    const { group, add, history, edit } = job();
+    const pathA = add('cut');
+    const cutter = {
+        id: 'a',
+        revision: 1,
+        reference: 'F02',
+        kind: 'flat',
+        diameter: 2,
+        tip: 2,
+        angle: 180,
+        teeth: 2,
+        shank: 3,
+        flute: 8,
+        length: 45,
+        stickout: 12,
+        holder: 'A',
+        bore: 3,
+        height: 12,
+        outside: 16,
+        machine: 'A350',
+        module: '200W',
+        manufacturer: ''
+    };
+    cache(group);
+    const toolParams = mountCutter(pathA.toolParams, cutter);
+    edit(() => group.saveToolPath({ ...pathA.getState(), toolParams }, options, false));
+    t.equal(group.getCommitGenerateGcodeInfos(), null, 'old toolpath invalidated');
+    history.undo();
+    t.equal(group.getToolPath('cut').toolParams.cutter, undefined);
+    history.redo();
+    const next = job();
+    const saved = roundTrip(group.getToolPath('cut'));
+    next.group.saveToolPath(saved, options, false);
+    cache(next.group);
+    t.deepEqual(next.group.getCommitGenerateSolidSimulationInfos().toolPathFiles[0].toolParams.cutter, cutter);
+    t.deepEqual(next.group.getCommitGenerateGcodeInfos()[0].toolParams.cutter, cutter);
+    t.end();
+});

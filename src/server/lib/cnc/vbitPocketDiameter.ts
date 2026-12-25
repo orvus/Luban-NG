@@ -1,3 +1,4 @@
+import { checkedCutter, cuttingRadius } from '../../../shared/lib/cncCutter';
 import type { ToolParams } from './solidSimulation/types';
 
 // Same default as the CNC tool profile when the type is a V-bit.
@@ -16,6 +17,12 @@ function isVbit(toolParams: ToolParams): boolean {
  * wider than the flute diameter stored on the tool.
  */
 export function vbitPocketDiameter(toolParams: ToolParams = {}, targetDepth?: number): number | null {
+    if (toolParams.cutter !== undefined) {
+        const c = checkedCutter(toolParams.cutter);
+        // Remove floating-point noise from tan(45°) before converting the width
+        // to Lunar input.
+        return c.kind === 'vbit' ? Number((2 * cuttingRadius(c, Number(targetDepth))).toPrecision(15)) : null;
+    }
     if (!isVbit(toolParams)) {
         return null;
     }
@@ -41,6 +48,12 @@ export function vbitPocketDiameter(toolParams: ToolParams = {}, targetDepth?: nu
  * diameter is the shank. A diameter the user already set smaller is kept.
  */
 export function vbitReliefTipDiameter(toolParams: ToolParams = {}): number | null {
+    if (toolParams.cutter !== undefined) {
+        const c = checkedCutter(toolParams.cutter);
+        if (c.kind !== 'vbit') return null;
+        if (c.tip === 0) throw new Error('Relief requires a measured non-zero V-bit tip.');
+        return c.tip;
+    }
     if (!isVbit(toolParams)) {
         return null;
     }

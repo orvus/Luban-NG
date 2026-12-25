@@ -64,11 +64,11 @@ export function surfaceZUnderBit(
         return null;
     }
     const horiz = Math.sqrt(r2);
-    if (horiz > profile.shaftRadius + 1e-9) {
+    if (horiz > (profile.cutter ? profile.radius : profile.shaftRadius) + 1e-9) {
         return null;
     }
     // Height above tip where cone has this radius
-    const h = horiz / tan;
+    const h = Math.max(0, horiz - (profile.cutter?.tip || 0) / 2) / tan;
     return tipZ + h;
 }
 
