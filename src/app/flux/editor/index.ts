@@ -785,7 +785,8 @@ export const actions = {
         };
 
         try {
-            const info = fileInfo || (await api.uploadImage(formData)).body;
+            type UploadResponse = { body: Parameters<typeof importImage>[0] };
+            const info = fileInfo || (await api.uploadImage(formData) as UploadResponse).body;
             await importImage(info);
         } catch (err) {
             log.error(err);

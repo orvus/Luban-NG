@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { v4 as uuid } from 'uuid';
+import type { RootState } from '../../flux/index.def';
 import { actions as editorActions } from '../../flux/editor';
 import { drawingLayerOf, drawingToolsDisabled, layerOnScreen } from '../../lib/drawing-layers';
 import i18n from '../../lib/i18n';
@@ -40,14 +41,14 @@ function kind(anchor: Anchor) {
     }[anchor.kind];
 }
 
-export default function MeasurementOverlay({ headType, size }: Props) {
+export default function MeasurementOverlay({ headType, size }: Props): React.ReactElement | null {
     const dispatch = useDispatch();
     const group = useSelector(state => state[headType].modelGroup);
     const canvas = useSelector(state => state[headType].contentGroup);
     const layers = useSelector(state => state[headType].modelGroup.drawingLayers);
     const annotations: Annotations = useSelector(state => state[headType].modelGroup.annotations);
     const stamp = useSelector(state => state[headType].renderingTimestamp);
-    const disabled = useSelector(state => drawingToolsDisabled(state.project.general.opening, state[headType]));
+    const disabled = useSelector((state: RootState) => drawingToolsDisabled(state.project.general.opening, state[headType]));
     const [active, setActive] = useState(false);
     const [anchors, setAnchors] = useState<Anchor[]>([]);
     const [hover, setHover] = useState<Anchor>(null);

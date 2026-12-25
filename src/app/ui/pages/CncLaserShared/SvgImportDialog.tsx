@@ -15,7 +15,7 @@ type Props = {
 
 const dimensions = ({ width, height }) => `${+width.toFixed(3)} × ${+height.toFixed(3)} mm`;
 
-export function SvgImportDialog({ summary, area, name, onDone }: Props) {
+export function SvgImportDialog({ summary, area, name, onDone }: Props): React.ReactElement {
     const [anchor, setAnchor] = useState(area.rotary ? 'bottom' : 'center');
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');

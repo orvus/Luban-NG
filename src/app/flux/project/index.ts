@@ -162,7 +162,9 @@ export const actions = {
         envObj.version = pkg?.version;
         if (headType === HEAD_CNC || headType === HEAD_LASER) {
             const { materials, coordinateMode, coordinateSize, origin } = editorState;
-            if (modelGroup.annotations?.dimensions.length) envObj.annotations = readAnnotations(modelGroup.annotations);
+            if (modelGroup.annotations?.dimensions.length) {
+                Object.assign(envObj, { annotations: readAnnotations(modelGroup.annotations) });
+            }
             envObj.drawingLayers = readDrawingLayers(modelGroup.drawingLayers, models, i18n._('key-CncLaser/Layers-Base'));
             envObj.materials = materials;
             envObj.origin = origin;
