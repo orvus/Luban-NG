@@ -246,7 +246,6 @@ const ToolPathConfigurations: React.FC<ToolPathConfigurationsProps> = ({ toolpat
             await dispatch(editorActions.selectToolPathById(headType));
             await dispatch(editorActions.selectToolPathById(headType, toolpath?.id));
 
-            dispatch(editorActions.refreshToolPathPreview(headType));
             onClose && onClose();
         },
         updateToolPath(option) {

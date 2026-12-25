@@ -8,11 +8,14 @@ import { SolidSimRenderer } from '../lib/renderer/SolidSimRenderer';
 import { generateModelDefaultConfigs } from '../models/ModelInfoUtils';
 import ThreeModel from '../models/ThreeModel';
 import ToolPath from './ToolPath';
+import { operationIssues } from './operationPlan';
 import { ToolpathLineColor, unusedToolpathLineColor } from './toolpathColors';
 import { SUCCESS, createToolPathNameByType, getModelsByToolPathType, getToolPathType } from './utils';
 
 class ToolPathGroup {
     public toolPaths: ToolPath[] = [];
+
+    private revisions = new Map<string, string>();
 
     public selectedToolPathArray = [];
 
@@ -199,6 +202,60 @@ class ToolPathGroup {
         return this.toolPaths;
     }
 
+    public getOperationIssues() {
+        const objects = new Set<string>(this.modelGroup.models.map(model => model.modelID));
+        return operationIssues(this.getToolPaths(), objects);
+    }
+
+    public snapshotPlan() {
+        // Keep object identity for drawing undo. Never snapshot meshes, files,
+        // task tokens or global machine/material settings as operation edits.
+        const items = this.toolPaths.map(path => {
+            const { name, check, visible, modelIDs, dependsOn, gcodeConfig, toolParams,
+                colorFilter, useLegacyEngine } = path.getState();
+            return {
+                path,
+                settings: { name, check, visible, modelIDs, dependsOn, gcodeConfig, toolParams, colorFilter, useLegacyEngine }
+            };
+        });
+        return { items, selection: [...this.selectedToolPathArray] };
+    }
+
+    public restorePlan({ items, selection }: ReturnType<ToolPathGroup['snapshotPlan']>) {
+        const paths = items.map(item => item.path);
+        for (const path of this.toolPaths) {
+            if (!paths.includes(path)) {
+                path.invalidateCalculation();
+                this.toolPathObjects.remove(path.object);
+            }
+        }
+        this.toolPaths = paths;
+        items.forEach(({ path, settings }) => {
+            path.updateState(settings);
+            if (!path.object.parent) {
+                this.toolPathObjects.add(path.object);
+            }
+        });
+        this.selectedToolPathArray = selection.filter(id => this._getToolPath(id));
+        this.checkoutToolPathStatus();
+        this.addSelectedToolpathColor(true);
+        this._updated();
+    }
+
+    public duplicateOperation(id: string, name: string, options) {
+        const original = this.getToolPath(id);
+        if (!original) {
+            return null;
+        }
+        const copy = this.saveToolPath({
+            ...original, name, id: undefined, previewColor: null
+        }, options, false);
+        this.toolPaths.pop();
+        this.toolPaths.splice(this.toolPaths.findIndex(item => item.id === id) + 1, 0, copy);
+        this._updated();
+        return copy;
+    }
+
     public getToolPaths() {
         this.ensurePreviewColors();
         return this._getToolPaths().map(v => v.getState());
@@ -243,7 +300,7 @@ class ToolPathGroup {
             modelMode: models[0].mode,
             headType: this.headType,
             type,
-            visibleModelIDs,
+            modelIDs: visibleModelIDs,
             modelGroup: this.modelGroup,
             gcodeConfig,
             colorFilter,
@@ -271,7 +328,7 @@ class ToolPathGroup {
                 baseName: modelsWithSameType[0] instanceof ThreeModel ? modelsWithSameType[0].uploadName : modelsWithSameType[0].resource.originalFile.name,
                 headType: this.headType,
                 type,
-                visibleModelIDs: toolPathModelIDs,
+                modelIDs: toolPathModelIDs,
                 modelGroup: this.modelGroup,
                 gcodeConfig,
                 toolParams,
@@ -311,6 +368,7 @@ class ToolPathGroup {
         let toolPath = this._getToolPath(toolPathInfo.id);
         if (toolPath) {
             toolPath.updateState({ ...toolPathInfo, ...options });
+            this.checkoutToolPathStatus();
         } else {
             const used: ToolpathLineColor[] = [];
             this.toolPaths.forEach((item) => {
@@ -327,6 +385,7 @@ class ToolPathGroup {
                 modelGroup: this.modelGroup
             });
             this.toolPaths.push(toolPath);
+            this.revisions.set(toolPath.id, toolPath.lastConfigJson);
             this.toolPathObjects.add(toolPath.object);
             this.selectToolPathById(toolPath.id);
         }
@@ -454,6 +513,7 @@ class ToolPathGroup {
         const toolPath = this._getToolPath(toolPathId);
 
         if (toolPath) {
+            toolPath.invalidateCalculation();
             this.toolPaths = this.toolPaths.filter(v => v.id !== toolPathId);
             this.toolPathObjects.remove(toolPath.object);
         }
@@ -464,6 +524,7 @@ class ToolPathGroup {
     }
 
     public deleteAllToolPaths() {
+        this.revisions.clear();
         const toolPaths = this._getToolPaths();
         toolPaths.forEach((item) => {
             if (item) {
@@ -480,7 +541,7 @@ class ToolPathGroup {
      * get Bounding Box
      */
     public getBoundingBox() {
-        const toolPaths = this.toolPaths.filter(toolpath => toolpath.visible);
+        const toolPaths = this.toolPaths.filter(toolpath => toolpath.visible && toolpath.hasVisibleModels());
 
         // compute bounding box of all visible tool paths
         const bbox = new Box3();
@@ -497,7 +558,7 @@ class ToolPathGroup {
      * Tool path use reference box & origin settings to calculate origin point.
      */
     public computeReferenceBox(): void {
-        const toolPaths = this.toolPaths.filter(toolpath => toolpath.visible);
+        const toolPaths = this.toolPaths.filter(toolpath => toolpath.visible && toolpath.hasVisibleModels());
 
         // compute bounding box of all visible tool paths
         const bbox = new Box2();
@@ -541,8 +602,7 @@ class ToolPathGroup {
         const toolPath = this._getToolPath(toolPathId);
         if (toolPath) {
             toolPath.updateState({ ...newState, ...options });
-            toolPath.setWarningStatus();
-            // toolPath.commitGenerateToolPath();
+            this.checkoutToolPathStatus();
         }
 
         this._updated();
@@ -630,11 +690,13 @@ class ToolPathGroup {
     }
 
     public _getCheckAndSuccessToolPaths() {
-        if (this.toolPaths.length === 0) {
+        this.checkoutToolPathStatus();
+        if (this.getOperationIssues().some(issue => issue.blocking)) {
             return null;
         }
         const toolPaths = this.toolPaths.filter(v => v.visible === true && v.hasVisibleModels());
-        if (toolPaths.find(v => v.status !== SUCCESS)) {
+        if (!toolPaths.length || toolPaths.some(path => path.status !== SUCCESS || path.pendingTaskId
+            || path.visibleModelIDs.some(id => !path.modelMap.get(id)?.toolPathFile))) {
             return null;
         }
         return toolPaths;
@@ -650,14 +712,16 @@ class ToolPathGroup {
         if (!toolPaths) {
             return null;
         }
-        return toolPaths.map(v => v.getState(true));
+        return toolPaths.map(v => v.getState());
     }
 
     public getCommitGenerateViewPathInfos(options) {
         const { materials } = options;
 
         const infos = [];
-        const modelIds = [];
+        if (this.getOperationIssues().some(issue => issue.blocking)) {
+            return infos;
+        }
         for (const toolPath of this.toolPaths) {
             if (toolPath.visible) {
                 const taskInfos = toolPath.getSelectModelsAndToolPathInfo();
@@ -665,10 +729,7 @@ class ToolPathGroup {
                 for (const taskInfo of taskInfos) {
                     taskInfo.materials = materials;
 
-                    if (!modelIds.includes(taskInfo.modelID)) {
-                        infos.push(taskInfo);
-                        modelIds.push(taskInfo.modelID);
-                    }
+                    infos.push(taskInfo);
                 }
             }
         }
@@ -766,9 +827,45 @@ class ToolPathGroup {
         });
     }
 
+    public getPendingToolPath(token: string) {
+        if (!token) {
+            return null;
+        }
+        this.checkoutToolPathStatus();
+        return this.toolPaths.find(path => path.visible && path.pendingTaskId === token);
+    }
+
     public checkoutToolPathStatus() {
-        for (const toolPath of this.toolPaths) {
-            toolPath.checkoutToolPathStatus();
+        const revisions = new Map<string, string>();
+        const downstream = new Map<string, ToolPath[]>();
+        const changed = new Set<string>();
+        for (const path of this.toolPaths) {
+            path.checkoutToolPathStatus();
+            revisions.set(path.id, path.lastConfigJson);
+            if (this.revisions.get(path.id) !== path.lastConfigJson) {
+                changed.add(path.id);
+            }
+            path.dependsOn.forEach(id => {
+                if (!downstream.has(id)) {
+                    downstream.set(id, []);
+                }
+                downstream.get(id).push(path);
+            });
+        }
+        this.revisions.forEach((value, id) => {
+            if (!revisions.has(id)) {
+                changed.add(id);
+            }
+        });
+        this.revisions = revisions;
+        // Set iteration visits added IDs once, including in an invalid cycle.
+        for (const id of changed) {
+            for (const path of downstream.get(id) || []) {
+                if (!changed.has(path.id)) {
+                    path.invalidateCalculation();
+                    changed.add(path.id);
+                }
+            }
         }
     }
 
@@ -788,7 +885,7 @@ class ToolPathGroup {
     }
 
     public checkHasToolPathsWithFile() {
-        const toolPaths = this.getToolPaths();
+        const toolPaths = this.getToolPaths().filter(path => path.visible && path.visibleModelIDs.length);
         if (toolPaths.length) {
             return toolPaths.every(
                 (toolPath) => {

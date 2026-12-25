@@ -148,7 +148,6 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
             await dispatch(editorActions.changeActiveToolListDefinition(headType, value?.definitionId, value?.name, true));
         }
         saveToolPath(value);
-        dispatch(editorActions.refreshToolPathPreview(headType));
     }
     function handleSetEditingToolpath() {
         setEditingToolpath(toolPath);
@@ -252,7 +251,6 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
                 }
             };
             dispatch(editorActions.saveToolPath(headType, newToolPath));
-            dispatch(editorActions.refreshToolPathPreview(headType));
         },
         checkIfDefinitionModified() {
             return (activeToolListDefinition && currentToolDefinition) && ifDefinitionModified(activeToolListDefinition, currentToolDefinition);
@@ -329,7 +327,6 @@ function ToolPathFastConfigurations({ setEditingToolpath, headType, toolpath }) 
                 }
             }
             dispatch(editorActions.saveToolPath(headType, newToolPath));
-            dispatch(editorActions.refreshToolPathPreview(headType));
         }
     };
     if (!toolPath) {
