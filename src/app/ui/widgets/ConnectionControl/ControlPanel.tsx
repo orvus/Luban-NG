@@ -10,6 +10,7 @@ import i18n from '../../../lib/i18n';
 import { Button } from '../../components/Buttons';
 import Select from '../../components/Select';
 import Switch from '../../components/Switch';
+import ReachPanel from '../../pages/CncLaserShared/ReachPanel';
 import JogDistance from './JogDistance';
 import JogPad from './JogPad';
 import MotionButtonGroup from './MotionButtonGroup';
@@ -279,6 +280,9 @@ const ControlPanel: React.FC<ControlPanelProps> = (props) => {
 
     return (
         <div className={styles['control-panel']}>
+            {(headType === HEAD_LASER || headType === HEAD_CNC) && (
+                <ReachPanel headType={headType} boundary box={bbox} />
+            )}
             {
                 (headType === HEAD_LASER
                     && !includes([L2WLaserToolModule.identifier], toolHead)

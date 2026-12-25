@@ -26,6 +26,8 @@ import { RootState } from '../../../../flux/index.def';
 import useSetState from '../../../../lib/hooks/set-state';
 import i18n from '../../../../lib/i18n';
 import { toFixed } from '../../../../lib/numeric-utils';
+import { SnapmakerArtisanMachine } from '../../../../machines';
+import { ReachDetails, useReach } from '../../CncLaserShared/ReachPanel';
 import { NumberInput as Input } from '../../../components/Input';
 import Select from '../../../components/Select';
 
@@ -172,6 +174,8 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
         }
     });
 
+    const reach = useReach(HEAD_CNC, workpiece.size);
+
     const setWorkpieceShape = useCallback((shape: WorkpieceShape) => {
         updateWorkpiece({
             shape,
@@ -274,6 +278,8 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
         originReferenceOptions, selectedOrigin.reference,
     ]);
 
+    const artisan = activeMachine?.identifier === SnapmakerArtisanMachine.identifier;
+
     // Locking Block (Artisan Only, L Bracket)
     const initialLockingBlockPosition = useSelector((state: RootState) => state[HEAD_CNC].lockingBlockPosition);
     const [lockingBlockPosition, setLockingBlockPosition] = useState(initialLockingBlockPosition);
@@ -283,6 +289,9 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
     }, []);
 
     useEffect(() => {
+        if (!artisan || workpiece.shape !== WorkpieceShape.Rectangle) {
+            return;
+        }
         if (selectedOrigin.type !== OriginType.CNCLockingBlock) {
             // setLockingBlockPosition('A');
             const coordinateSize = {
@@ -298,7 +307,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
             };
             setWorkpieceSize(workpieceSize);
         }
-    }, [selectedOrigin.type, setWorkpieceSize, lockingBlockPosition]);
+    }, [artisan, workpiece.shape, selectedOrigin.type, setWorkpieceSize, lockingBlockPosition]);
 
     const onChangeLockingBlockPosition = useCallback((option) => {
         setLockingBlockPosition(option.value);
@@ -392,6 +401,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
             <div className="margin-bottom-16 font-weight-bold">
                 {i18n._('key-Term/Workpiece Size')}
             </div>
+            <ReachDetails reach={reach} />
             {
                 workpiece.shape === WorkpieceShape.Rectangle && (
                     <div className="sm-flex">
@@ -412,7 +422,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                                     suffix="mm"
                                     disabled={inProgress || settingSizeDisabled}
                                     value={toFixed((workpiece.size as RectangleWorkpieceSize).x, 1)}
-                                    max={maxX}
+                                    max={reach?.plate?.x ?? maxX}
                                     min={2}
                                     onChange={(value) => {
                                         setWorkpieceSize({
@@ -429,7 +439,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                                     suffix="mm"
                                     disabled={inProgress || settingSizeDisabled}
                                     value={toFixed((workpiece.size as RectangleWorkpieceSize).y, 1)}
-                                    max={maxY}
+                                    max={reach?.plate?.y ?? maxY}
                                     min={10}
                                     onChange={(value) => {
                                         setWorkpieceSize({
@@ -545,7 +555,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                                     placeholder={i18n._('key-CncLaser/JobSetup-Choose font')}
                                     value={selectedOrigin.type}
                                     onChange={onChangeOriginType}
-                                    disabled={inProgress || settingSizeDisabled}
+                                    disabled={!artisan || inProgress || settingSizeDisabled}
                                 />
                             </div>
                             {
