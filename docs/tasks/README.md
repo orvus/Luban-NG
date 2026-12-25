@@ -56,7 +56,7 @@ P0 couvre les fondations et contrôles prioritaires. P1 couvre les fonctions de 
 
 | ID | Tâche | Priorité | État | Prérequis |
 | --- | --- | --- | --- | --- |
-| [02A](02a-lire-le-g-code-final-et-reconstituer-les-mouvements.md) | Lire le G-code final et reconstituer les mouvements | P0 | À faire | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md), [01A](01a-decrire-les-configurations-materielles-de-la-famille-a350.md) |
+| [02A](02a-lire-le-g-code-final-et-reconstituer-les-mouvements.md) | Lire le G-code final et reconstituer les mouvements | P0 | En revue | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md), [01A](01a-decrire-les-configurations-materielles-de-la-famille-a350.md) |
 | [02B](02b-verifier-les-courses-et-la-profondeur-sur-chaque-mouvement.md) | Vérifier les courses et la profondeur sur chaque mouvement | P0 | À faire | [01B](01b-calculer-les-courses-utiles-avec-quick-swap-et-les-renforts.md), [02A](02a-lire-le-g-code-final-et-reconstituer-les-mouvements.md) |
 | [02C](02c-controler-la-puissance-laser-et-les-etats-de-la-broche.md) | Contrôler la puissance laser et les états de la broche | P0 | À faire | [01C](01c-verifier-la-tete-et-le-montage-a-la-connexion.md), [02A](02a-lire-le-g-code-final-et-reconstituer-les-mouvements.md) |
 | [02D](02d-presenter-un-rapport-de-controle-exploitable-avant-envoi.md) | Présenter un rapport de contrôle exploitable avant envoi | P0 | À faire | [02B](02b-verifier-les-courses-et-la-profondeur-sur-chaque-mouvement.md), [02C](02c-controler-la-puissance-laser-et-les-etats-de-la-broche.md) |

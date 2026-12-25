@@ -1,6 +1,6 @@
 # 02A — Lire le G-code final et reconstituer les mouvements
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@ Donner aux contrôles et à la simulation une lecture commune du fichier réelle
 
 ## Critères d’acceptation
 
-- [ ] Un même programme lu par blocs ou d’un seul tenant donne les mêmes positions et les mêmes diagnostics, avec des numéros de ligne stables.
-- [ ] Une position non initialisée ou une commande de mouvement non comprise rend la portion concernée indéterminée. Aucune coordonnée n’est inventée.
+- [x] Un même programme lu par blocs ou d’un seul tenant donne les mêmes positions et les mêmes diagnostics, avec des numéros de ligne stables.
+- [x] Une position non initialisée ou une commande de mouvement non comprise rend la portion concernée indéterminée. Aucune coordonnée n’est inventée.
 
 ## Tests et recette
 
@@ -31,6 +31,8 @@ Donner aux contrôles et à la simulation une lecture commune du fichier réelle
 ## Point de vigilance
 
 Le dernier état d’une analyse ne doit jamais contaminer le fichier suivant. Le lecteur ne communique pas avec la machine.
+
+[Lecture et reproduction hors ligne](../validation-02a.md)
 
 ## Points d’entrée
 
