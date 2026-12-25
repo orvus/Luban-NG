@@ -20,6 +20,7 @@ require('ts-node').register({
 });
 
 const Marlin = require('../src/server/controllers/Marlin/Marlin').default;
+const { readGcode } = require('../src/shared/lib/gcodeTrace');
 const { SnapmakerA350Machine } = require('../src/app/machines');
 const { highPower10WLaserToolHead, highPower200WCNCToolHead } = require('../src/app/machines/snapmaker-2-toolheads');
 
@@ -256,6 +257,15 @@ for (const project of projects) {
             t.deepEqual(actual, observed, `LEGACY_HEADER_${axis}`);
         }
         inspect(text, project);
+        const events = readGcode(Buffer.from(text), { units: 'mm' });
+        t.deepEqual(events.filter(e => e.kind === 'unknown').map(e => e.source), [], '02A | native commands');
+        const cuts = events.filter(e => e.kind === 'motion' && e.after.motion === 'G1');
+        const actualCuts = project.operations.map(op => cuts.filter(e => e.operation === op).map(({ after }) => {
+            const { X, Y, Z, B } = after.position;
+            return [project.diameter ? B : X, Y, ...(laser ? [] : [Z])];
+        }));
+        t.deepEqual(actualCuts, project.expected.cuts, '02A | ordered geometry from exported bytes');
+        t.equal(events[events.length - 1].after.tool, 'M5', '02A | final stop');
         t.pass('UNITS_MM | ANGLE_B | ORDER | CUTS | TOOL_STATE');
         const replay = await exportProject(project);
         t.equal(withoutClock(text), withoutClock(replay.text), 'REPLAY | exact bytes except wall clock');
