@@ -293,7 +293,7 @@ class Visualizer extends React.Component<VisualizerProps> {
             // Switch to PAGE_EDITOR page if new image being uploaded
             this.props.switchToPage(PAGE_EDITOR);
 
-            if (extname === '.dxf' || extname === '.svg' || isGerberFilename(file.name)) {
+            if (extname === '.dxf' || isGerberFilename(file.name)) {
                 const fileInfo = await this.props.checkIsOversizeImage(file, () => {
                     modal({
                         cancelTitle: i18n._('key-Laser/Edit/ContextMenu-Close'),

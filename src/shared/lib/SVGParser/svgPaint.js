@@ -119,7 +119,7 @@ export function parseDeclarations(text) {
         }
         const key = segment.slice(0, index).trim();
         const value = segment.slice(index + 1).trim();
-        if (key === 'fill' || key === 'stroke' || key === 'color') {
+        if (['fill', 'stroke', 'color', 'display', 'visibility', 'opacity'].includes(key)) {
             result[key] = value;
         }
     }

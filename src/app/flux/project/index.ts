@@ -26,6 +26,7 @@ import { CylinderWorkpieceReference, OriginType, RectangleWorkpieceReference, co
 import { HEAD_CNC, HEAD_LASER, HEAD_PRINTING, SINGLE_EXTRUDER_TOOLHEAD_FOR_SM2 } from '../../constants/machines';
 import CompoundOperation from '../../core/CompoundOperation';
 import { checkIsGCodeFile, checkIsSnapmakerProjectFile } from '../../lib/check-name';
+import { readAnnotations } from '../../lib/measurements';
 import { readDrawingLayers } from '../../lib/drawing-layers';
 import { waitForEditorReady } from '../../lib/editor-ready';
 import { logModuleVisit } from '../../lib/gaEvent';
@@ -197,6 +198,9 @@ export const actions = {
         envObj.version = pkg?.version;
         if (headType === HEAD_CNC || headType === HEAD_LASER) {
             const { materials, coordinateMode, coordinateSize, origin } = editorState;
+            if (modelGroup.annotations?.dimensions.length) {
+                Object.assign(envObj, { annotations: readAnnotations(modelGroup.annotations) });
+            }
             envObj.drawingLayers = readDrawingLayers(modelGroup.drawingLayers, models, i18n._('key-CncLaser/Layers-Base'));
             envObj.materials = materials;
             envObj.origin = origin;
@@ -266,7 +270,7 @@ export const actions = {
         for (let k = 0; k < models.length; k++) {
             const { headType, originalName, uploadName, modelName, config, sourceType, gcodeConfig,
                 sourceWidth, sourceHeight, mode, transformation, modelID, supportTag, extruderConfig, children, parentModelID, processImageName,
-                visible, locked } = models[k];
+                visible, locked, snapGeometry } = models[k];
             const primeTowerTag = uploadName && uploadName.indexOf('prime_tower_') === 0;
             // prevent project recovery recorded into operation history
             if (supportTag) {
@@ -283,6 +287,7 @@ export const actions = {
                     originalName,
                     uploadName,
                     modelName,
+                    snapGeometry,
                     sourceWidth,
                     sourceHeight,
                     mode,
@@ -362,7 +367,7 @@ export const actions = {
 
         await modState?.SVGActions?.svgContentGroup.removeAllElements();
         // eslint-disable-next-line prefer-const
-        let { models, toolpaths, drawingLayers, materials, origin, coordinateMode, coordinateSize, machineInfo, ...restState } = envObj;
+        let { models, toolpaths, drawingLayers, annotations, materials, origin, coordinateMode, coordinateSize, machineInfo, ...restState } = envObj;
         if (envHeadType === HEAD_CNC || envHeadType === HEAD_LASER) {
             if (materials) {
                 // For old project file, it may have x = 0 and y = 0
@@ -470,6 +475,7 @@ export const actions = {
             // Let the legacy importer restore object eyes and finish processing
             // each source before applying display-only state to the SVG nodes.
             await Promise.all(promiseArray);
+            modelGroup.annotations = readAnnotations(annotations);
             modelGroup.setDrawingLayers(readDrawingLayers(drawingLayers, modelGroup.models, i18n._('key-CncLaser/Layers-Base')));
             if (modelGroup.selectedModelArray.some(model => model.locked || !modelGroup.layerEditable(model))) {
                 modState.SVGActions.clearSelection();

@@ -494,6 +494,9 @@ class SVGParser {
                     shouldParseChildren = false;
                     break;
             }
+            if (this.onShape && this.tagParses[tag] && shapes.length) {
+                this.onShape(tag, node, attributes, shapes[0]);
+            }
             // parse childrend
             // eslint-disable-next-line guard-for-in
             for (const variable of Object.keys(node)) {

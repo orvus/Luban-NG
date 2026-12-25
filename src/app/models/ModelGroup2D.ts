@@ -11,6 +11,7 @@ import {
 import { HEAD_CNC, HEAD_LASER } from '../constants';
 import { DrawingLayers, initialDrawingLayers, layerEditable, layerOnScreen, syncDrawingCanvas } from '../lib/drawing-layers';
 import i18n from '../lib/i18n';
+import { readAnnotations } from '../lib/measurements';
 import log from '../lib/log';
 import { checkVector3NaN } from '../lib/numeric-utils';
 import ThreeUtils from '../scene/three-extensions/ThreeUtils';
@@ -59,6 +60,7 @@ class ModelGroup2D extends EventEmitter {
     public namesMap: Map<string, { number: number, count: number }> = new Map();
     public object: Group;
     public models: (TModel)[];
+    public annotations = readAnnotations();
     public drawingLayers = initialDrawingLayers(i18n._('key-CncLaser/Layers-Base'));
     private lastCanvasModels: TModel[];
     public selectedModelArray: TModel[];
@@ -323,6 +325,7 @@ class ModelGroup2D extends EventEmitter {
     public removeAllModels() {
         this.unselectAllModels();
         this._removeAllModels();
+        this.annotations = readAnnotations();
         this.drawingLayers = initialDrawingLayers(i18n._('key-CncLaser/Layers-Base'));
 
         this.modelChanged();

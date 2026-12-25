@@ -92,6 +92,7 @@ type TModelConfigs = Record<TMode, {
 }>
 
 class SvgModel extends BaseModel {
+    public snapGeometry?: ModelInfo['snapGeometry'];
     public isSvgModel = true;
     public modeConfigs: TModelConfigs = {} as unknown as TModelConfigs;
     public resource: Resource = new Resource();
@@ -103,6 +104,7 @@ class SvgModel extends BaseModel {
     public constructor(modelInfo: ModelInfo, modelGroup2D: ModelGroup2D) {
         super(modelInfo, modelGroup2D);
         const { elem, size } = modelInfo;
+        this.snapGeometry = modelInfo.snapGeometry;
         this.elem = elem;
         this.size = size;
 
@@ -1284,6 +1286,7 @@ class SvgModel extends BaseModel {
         } = this;
         return {
             modelID,
+            ...(this.snapGeometry ? { snapGeometry: this.snapGeometry } : {}),
             limitSize,
             headType,
             sourceType,

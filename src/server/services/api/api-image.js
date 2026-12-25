@@ -5,6 +5,7 @@ import jimp from 'jimp';
 import jpegAutoRotate from 'jpeg-autorotate';
 import logger from '../../lib/logger';
 import SVGParser from '../../../shared/lib/SVGParser';
+import { collectSnapGeometry, importPhysicalSvg } from '../../../shared/lib/SVGParser/physical';
 import {
     parseDxf,
     generateSvgFromDxf,
@@ -96,13 +97,17 @@ export const set = async (req, res) => {
         }
         if (extname === '.svg') {
             const svgParser = new SVGParser();
-            const svg = await svgParser.parseFile(tempPath);
+            const svg = req.body.svgImport === 'physical'
+                ? await importPhysicalSvg(tempPath)
+                : await svgParser.parseFile(tempPath);
             res.send({
                 originalName: originalName,
                 uploadName: tempName,
                 sourceWidth: svg.width,
                 sourceHeight: svg.height,
                 colorPalette: svg.colorPalette,
+                svgImport: svg.report,
+                snapGeometry: svg.snapGeometry,
             });
         } else if (isGerberFilename(tempName)) {
             const text = fs.readFileSync(tempPath, 'utf8');
@@ -333,6 +338,13 @@ export const splitSvgByColor = async (req, res) => {
             : (svg.colorPalette || []);
         const layers = await parser.writeColorLayerFiles(svg.parsedNode, DataStorage.tmpDir, palette);
 
+        if (req.body.snapGeometry) {
+            for (const layer of layers) {
+                const layerParser = new SVGParser();
+                layer.snapGeometry = collectSnapGeometry(layerParser);
+                await layerParser.parseFile(path.join(DataStorage.tmpDir, layer.uploadName));
+            }
+        }
         res.send({
             layers: layers.map((layer) => ({
                 ...layer,
