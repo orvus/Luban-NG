@@ -1,17 +1,7 @@
-name: Luban NG - Application Windows
+name: Luban NG - Windows develop bed8158
 on:
-  pull_request:
   push:
-    branches: [feat/00defg-outillage]
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
-  workflow_dispatch:
-    inputs:
-      installer:
-        description: Tester et conserver le paquet x64 non signé pendant 7 jours
-        type: boolean
-        default: false
+    branches: [ci/windows-develop-bed8158]
 permissions:
   contents: read
 jobs:
@@ -25,14 +15,17 @@ jobs:
     env:
       PYTHONUTF8: '1'
       NODE_OPTIONS: --max-old-space-size=6144
-      NG_INSTALLER: ${{ (github.event_name == 'workflow_dispatch' && inputs.installer) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[windows-test]')) }}
+      NG_INSTALLER: 'true'
     steps:
       - name: Conserver les fins de ligne originales sur le runner jetable
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
+          ref: bed8158d7186b81bea220e82b0525a5d2eeac833
           submodules: recursive
           persist-credentials: false
+      - name: Vérifier la révision de develop à empaqueter
+        run: test "$(git rev-parse HEAD)" = "bed8158d7186b81bea220e82b0525a5d2eeac833"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -82,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() && github.event_name != 'pull_request' && env.NG_INSTALLER == 'true'
         with:
-          name: Luban-NG-test-x64-${{ github.sha }}
+          name: Luban-NG-develop-x64-bed8158
           path: .luban-ng/ci/test/
           include-hidden-files: true
           if-no-files-found: error
