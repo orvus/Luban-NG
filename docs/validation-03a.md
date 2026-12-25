@@ -43,3 +43,9 @@ Les 93 assertions ciblées ont réussi, dont 74 sur les calques et leurs interac
 | ![Liste historique de quatre objets](media/calques/03A-avant-laser-fr.png) | ![Trois calques et deux objets masqués à usiner](media/calques/03A-apres-laser-fr.png) | ![Les quatre objets des parcours actifs](media/calques/03A-usinage-cnc-fr.png) |
 
 **Limites.** La recette complète dans les fenêtres de l’application, les menus contextuel et d’export, la réouverture d’une archive sur disque et Windows restent à vérifier. Les comparaisons portent sur les entrées de parcours. Aucun fichier de fabrication n’a été envoyé et aucun réglage physique, dégagement de fraise, passage laser ni mouvement rotatif n’est validé par ces tests.
+
+## Contrôle complet de la branche
+
+Sur [fd72f55](https://github.com/orvus/Luban-NG/commit/fd72f55a132de798d6ac42a255ffc1afa3832c14), `bash scripts/verify.sh full` a réussi sous Linux avec Node 20.19.6 et npm 9.9.4. Les 39 tests Python et les 774 assertions Tape passent, dont 74 nouvelles assertions. ESLint a signalé 310 avertissements et Stylint 331, sans erreur. `npm run build` a produit l’application avec trois avertissements Webpack sur la taille des fichiers et les performances. Aucun paquet installé ni essai sur machine pour cette branche.
+
+Avant validation, générer un fichier dans une simulation hors machine, puis exclure un objet, annuler et rétablir. Vérifier après chaque manipulation que le menu Fichier ne propose jamais l’ancien résultat. Réessayer pendant la génération et attendre le retour tardif. Tester également une ouverture de STL lente pour confirmer que les calques restent protégés jusqu’à la restauration des parcours.
