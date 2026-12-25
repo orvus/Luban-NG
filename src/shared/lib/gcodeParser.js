@@ -426,6 +426,7 @@ export function parseTraceLine(source) {
     if (code.trim() === '%') code = '';
     const pattern = /([a-z])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/iy;
     let number = null;
+    /** @type {Array<[string, number]>} */
     const tokens = [];
     let index = 0;
     while (index < code.length) {
