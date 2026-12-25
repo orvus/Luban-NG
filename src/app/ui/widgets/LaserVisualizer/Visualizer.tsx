@@ -246,7 +246,7 @@ class Visualizer extends React.Component<VisualizerProps> {
                         body: i18n._('Failed to import this object. \nPlease select a supported file format.')
                     });
                 });
-            } else if (extname === '.dxf' || isGerberFilename(file.name) || extname === '.png' || extname === '.jpg' || extname === '.jpeg' || extname === '.bmp') {
+            } else if (isGerberFilename(file.name) || extname === '.png' || extname === '.jpg' || extname === '.jpeg' || extname === '.bmp') {
                 const fileInfo = await this.props.checkIsOversizeImage(file, () => {
                     modal({
                         cancelTitle: i18n._('key-Laser/Edit/ContextMenu-Close'),

@@ -1,71 +1,56 @@
 import Operation from '../../core/Operation';
 
+// Capture the whole selection before removing any model. Reconstructing an
+// operation's modelMap with SvgModels corrupts its per-model preview records.
 export default class DeleteOperation2D extends Operation {
-    state = {};
-
-    constructor(state) {
+    constructor({ modelGroup, svgActions, toolPathGroup }) {
         super();
         this.state = {
-            target: null, // SvgModel
-            svgActions: null, // SVGActionsFactory instance
-            toolPathGroup: null, // keep a reference for undo & redo manipulate
-            toolPaths: [], // save object related toolPaths, which may includes one or more object
-            ...state
+            modelGroup,
+            svgActions,
+            toolPathGroup,
+            targets: [...modelGroup.getSelectedModelArray()],
+            order: [...modelGroup.models],
+            plan: toolPathGroup.snapshotPlan()
         };
     }
 
     redo() {
-        const model = this.state.target;
-        const modelGroup = model.modelGroup;
-        const svgActions = this.state.svgActions;
-        const toolPathGroup = this.state.toolPathGroup;
-
-        const id = model.modelID;
-        toolPathGroup.toolPaths.forEach((item) => {
-            if (item.modelMap.get(id)) {
-                this.state.toolPaths.push(item);
-                item.modelMap.delete(id);
-            }
-        });
-        for (const toolPath of this.state.toolPaths) {
-            if (toolPath.modelMap.size === 0) {
-                toolPathGroup.deleteToolPath(toolPath.id);
+        const { modelGroup, svgActions, toolPathGroup, targets } = this.state;
+        svgActions.clearSelection();
+        const removed = new Set(targets.map(model => model.modelID));
+        for (const path of [...toolPathGroup.toolPaths]) {
+            // Partially missing references must still block generation until
+            // the operator explicitly detaches them or restores the drawing.
+            if (path.modelIDs.some(id => removed.has(id)) && !modelGroup.models.some(model => !removed.has(model.modelID)
+                && path.modelIDs.includes(model.modelID))) {
+                toolPathGroup.deleteToolPath(path.id);
             }
         }
-        svgActions.svgContentGroup.deleteElement(model.elem);
-        modelGroup.removeModel(model);
-        svgActions.clearSelection();
+        for (const model of targets) {
+            svgActions.svgContentGroup.deleteElement(model.elem);
+            modelGroup.removeModel(model, true);
+        }
+        toolPathGroup.checkoutToolPathStatus();
+        toolPathGroup._updated();
     }
 
     undo() {
-        const model = this.state.target;
-        const modelGroup = model.modelGroup;
-        const svgActions = this.state.svgActions;
-        const toolPathGroup = this.state.toolPathGroup;
-
-        const id = model.modelID;
-        this.state.toolPaths.forEach((item) => {
-            if (!toolPathGroup.toolPaths.includes(item)) {
-                toolPathGroup.toolPaths.push(item);
-                toolPathGroup.toolPathObjects.add(item.object);
-            }
-            if (id) {
-                item.modelMap.set(id, model);
-            }
-        });
-        this.state.toolPaths = [];
-
-        model.setParent(svgActions.svgContentGroup.group);
-        model.setPreSelection(svgActions.svgContentGroup.preSelectionGroup);
-        modelGroup.object.add(model.meshObject);
-        model.meshObject.addEventListener('update', modelGroup.onModelUpdate);
-        modelGroup.models.push(model);
-        modelGroup.models = [...modelGroup.models]; // trigger <ModelItem> component to show the unselected model
-        modelGroup.updateModelNameMap(model.modelName, model.baseName, 'add');
-        modelGroup.modelChanged();
+        const { modelGroup, svgActions, toolPathGroup, targets, order, plan } = this.state;
         svgActions.clearSelection();
-
-        toolPathGroup.addSelectedToolpathColor();
-        toolPathGroup._updated();
+        for (const model of targets) {
+            model.setParent(svgActions.svgContentGroup.group);
+            model.setPreSelection(svgActions.svgContentGroup.preSelectionGroup);
+            modelGroup.object.add(model.meshObject);
+            model.meshObject.addEventListener('update', modelGroup.onModelUpdate);
+            modelGroup.updateModelNameMap(model.modelName, model.baseName, 'add');
+        }
+        modelGroup.models = [...order];
+        modelGroup.syncDrawingCanvas();
+        if (modelGroup.drawingLayers.layers.length === 1) {
+            svgActions.orderElements(order.map(model => model.elem));
+        }
+        modelGroup.modelChanged();
+        toolPathGroup.restorePlan(plan);
     }
 }

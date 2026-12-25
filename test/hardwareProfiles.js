@@ -41,6 +41,7 @@ function workshop(headType, isRotate) {
         contentGroup: {},
         modelGroup: {
             models,
+            getState: () => ({ allModelIDs: models.map(model => model.modelID) }),
             selectedModelArray: [],
             annotations: readAnnotations(),
             drawingLayers: initialDrawingLayers('Base'),
@@ -58,6 +59,7 @@ function workshop(headType, isRotate) {
         },
         toolPathGroup: {
             getToolPaths: () => toolpaths,
+            checkoutToolPathStatus: () => {},
             toolPaths: toolpaths,
             deleteAllToolPaths: () => { toolpaths.length = 0; },
             saveToolPath: item => toolpaths.push(item),
@@ -92,7 +94,7 @@ function workshop(headType, isRotate) {
         '../../lib/log': { error: error => { throw error; } },
         '../../lib/manager/ProgressManager': { PROCESS_STAGE: {} },
         '../../lib/manager/workerManager': {},
-        '../../lib/uni-api': { Window: { setOpenedFile: () => {} } },
+        '../../lib/uni-api': { Window: { setOpenedFile: () => {} }, Menu: { setItemEnabled: () => {} } },
         '../../lib/url-utils': {},
         '../../store/local-storage': {},
         '../../models/ThreeModel': class {},
@@ -128,6 +130,7 @@ function workshop(headType, isRotate) {
             // onRecovery queues afterOpened after all generated models resolve.
             await new Promise(resolve => setImmediate(resolve));
         },
+        saved: () => dispatch(actions.setOpenedFileWithType(headType, { name: 'plate.snap' })),
         undo: () => dispatch(history.actions.undo(headType)),
         redo: () => dispatch(history.actions.redo(headType)),
         read: () => JSON.parse(saved)
@@ -159,12 +162,17 @@ for (const fixture of profiles) {
         const first = app.read();
         t.deepEqual(first.machineInfo.hardwareProfile, fixture);
         t.equal(app.state[headType].gcodeFile, null);
+        await app.saved();
+        t.notOk(app.state.project[headType].unSaved);
         const changed = reviseProfile(mount, { ...profileSettings(fixture), bracing: 'present' }, fixture.id, fixture);
         t.equal(changed.revision, fixture.revision + 1);
         t.ok(app.apply(changed));
+        t.ok(app.state.project[headType].unSaved, '03C changed after save');
         app.undo();
+        t.notOk(app.state.project[headType].unSaved, '03C clean on undo to saved revision');
         t.deepEqual(app.read().machineInfo.hardwareProfile, fixture);
         app.redo();
+        t.ok(app.state.project[headType].unSaved, '03C dirty again after redo');
         t.deepEqual(app.read().machineInfo.hardwareProfile, changed);
         await app.reopen(first);
         t.deepEqual(app.state.project[headType].hardwareProfile, fixture, 'embedded revision wins over the previous project');

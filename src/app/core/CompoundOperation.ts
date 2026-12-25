@@ -8,6 +8,12 @@ type CallbackFunction = () => void;
  * A group of operations that need to execute together.
  */
 class CompoundOperation {
+    public readonly label: string;
+
+    public constructor(label = 'Edit') {
+        this.label = label;
+    }
+
     public operations: Operation<object>[] = [];
 
     private redoCallback: CallbackFunction | null = null;

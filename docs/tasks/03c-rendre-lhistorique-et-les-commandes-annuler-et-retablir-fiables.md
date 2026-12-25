@@ -1,6 +1,6 @@
 # 03C — Rendre l’historique et les commandes Annuler et Rétablir fiables
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -20,8 +20,8 @@ Revenir à un état connu après une modification complexe sans perdre les opér
 
 ## Critères d’acceptation
 
-- [ ] Un glissement continu ou une modification de dix objets s’annule en une action. Le rétablissement restaure les mêmes identifiants et réglages.
-- [ ] Après retour à l’état enregistré, l’indicateur de modification disparaît. Une nouvelle édition après annulation empêche de rétablir l’ancienne branche.
+- [x] Un glissement continu ou une modification de dix objets s’annule en une action. Le rétablissement restaure les mêmes identifiants et réglages.
+- [x] Après retour à l’état enregistré, l’indicateur de modification disparaît. Une nouvelle édition après annulation empêche de rétablir l’ancienne branche.
 
 ## Tests et recette
 
@@ -31,6 +31,8 @@ Revenir à un état connu après une modification complexe sans perdre les opér
 ## Point de vigilance
 
 L’historique est propre au document. Il ne rejoue jamais une action machine, un transfert ou une commande de console.
+
+[Recette logicielle et captures](../validation-03c-04b.md)
 
 ## Points d’entrée
 

@@ -399,7 +399,7 @@ export const processActions = {
             dispatch(baseActions.render(headType));
         };
         edit(toolPathGroup);
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Plan');
         operations.push(new OperationPlanChange(toolPathGroup, before, onChange));
         onChange();
         dispatch(operationHistoryActions.setOperations(headType, operations));

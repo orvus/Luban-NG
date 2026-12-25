@@ -4,6 +4,7 @@ import mv from 'mv';
 import jimp from 'jimp';
 import jpegAutoRotate from 'jpeg-autorotate';
 import logger from '../../lib/logger';
+import { parseDrawing, renderDrawing } from '../../../shared/lib/DXFParser/physical';
 import SVGParser from '../../../shared/lib/SVGParser';
 import { collectSnapGeometry, importPhysicalSvg } from '../../../shared/lib/SVGParser/physical';
 import {
@@ -95,7 +96,21 @@ export const set = async (req, res) => {
                 }
             });
         }
-        if (extname === '.svg') {
+        const physicalDxf = extname === '.dxf' && req.body.svgImport === 'physical';
+        if (physicalDxf) {
+            if ((await fs.promises.stat(tempPath)).size > 24000000) throw new RangeError('DXF complexity limit');
+            const source = await fs.promises.readFile(tempPath, 'utf8');
+            if (!req.body.dxfSelection) {
+                res.send({ originalName, dxfImport: parseDrawing(source).summary });
+                return;
+            }
+            // Recompute from the original drawing at the confirmed physical scale.
+            const svg = renderDrawing(source, JSON.parse(req.body.dxfSelection));
+            tempName = tempName.replace(/\.dxf$/i, '.dxf.svg');
+            tempPath = path.join(DataStorage.tmpDir, tempName);
+            await fs.promises.writeFile(tempPath, svg);
+        }
+        if (extname === '.svg' || physicalDxf) {
             const svgParser = new SVGParser();
             const svg = req.body.svgImport === 'physical'
                 ? await importPhysicalSvg(tempPath)

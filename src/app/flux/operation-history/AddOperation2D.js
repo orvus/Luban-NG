@@ -27,7 +27,7 @@ export default class AddOperation2D extends Operation {
                 toolPathGroup.toolPathObjects.add(item.object);
             }
             if (!item.modelMap.get(id)) {
-                item.modelMap.set(id, model);
+                item.modelMap.set(id, { meshObj: null, status: null, toolPathFile: null });
             }
         });
         toolPathGroup._updated();
@@ -63,7 +63,7 @@ export default class AddOperation2D extends Operation {
             }
         }
         svgActions.svgContentGroup.deleteElement(model.elem);
-        modelGroup.removeModel(model);
+        modelGroup.removeModel(model, true);
         svgActions.clearSelection();
     }
 }

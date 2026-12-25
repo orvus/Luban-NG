@@ -7,7 +7,6 @@ import { connect } from 'react-redux';
 import { withRouter } from 'react-router-dom';
 import * as THREE from 'three';
 
-import path from 'path';
 import {
     DISPLAYED_TYPE_TOOLPATH, HEAD_CNC, MAX_LASER_CNC_CANVAS_SCALE, MIN_LASER_CNC_CANVAS_SCALE,
     PAGE_EDITOR,
@@ -283,7 +282,6 @@ class Visualizer extends React.Component<VisualizerProps> {
         },
         onChangeFile: async (event) => {
             const file = event.target.files[0];
-            const extname = path.extname(file.name).toLowerCase();
             const uploadMode = getUploadModeByFilename(file.name);
 
             this.setState({
@@ -293,7 +291,7 @@ class Visualizer extends React.Component<VisualizerProps> {
             // Switch to PAGE_EDITOR page if new image being uploaded
             this.props.switchToPage(PAGE_EDITOR);
 
-            if (extname === '.dxf' || isGerberFilename(file.name)) {
+            if (isGerberFilename(file.name)) {
                 const fileInfo = await this.props.checkIsOversizeImage(file, () => {
                     modal({
                         cancelTitle: i18n._('key-Laser/Edit/ContextMenu-Close'),

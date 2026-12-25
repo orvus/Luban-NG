@@ -1,3 +1,4 @@
+import { invalidateGcode } from '../editor/gcode-generation';
 import { baseActions as editorBaseActions } from '../editor/actions-base';
 import printingBaseActions from '../printing/actions-base';
 /* eslint-disable-next-line import/no-cycle */
@@ -10,6 +11,24 @@ const updateState = (headType, state) => {
         return editorBaseActions.updateState(headType, state);
     }
     return null;
+};
+
+const navigate = (headType, direction) => (dispatch, getState) => {
+    const { history, modelGroup, toolPathGroup } = getState()[headType];
+    if (direction === 'undo' ? !history.canUndo : !history.canRedo) return;
+    const drawing = headType === 'cnc' || headType === 'laser';
+    if (drawing) {
+        for (const path of toolPathGroup.toolPaths) {
+            if (path.pendingTaskId) path.invalidateCalculation();
+        }
+    }
+    history[direction]();
+    if (drawing) toolPathGroup.checkoutToolPathStatus();
+    dispatch(updateState(headType, {
+        history,
+        ...(drawing ? { ...modelGroup.getState(), ...invalidateGcode(modelGroup) } : {})
+    }));
+    dispatch(projectActions.autoSaveEnvironment(headType, false, drawing));
 };
 
 export const actions = {
@@ -32,6 +51,7 @@ export const actions = {
         if (!operations.isEmpty()) {
             const { history } = getState()[headType];
             history.push(operations);
+            if (history.grouping) return;
             dispatch(updateState(headType, {
                 history
             }));
@@ -45,22 +65,8 @@ export const actions = {
             history
         }));
     },
-    undo: (headType) => (dispatch, getState) => {
-        const { history } = getState()[headType];
-        history.undo();
-        dispatch(projectActions.autoSaveEnvironment(headType));
-        dispatch(updateState(headType, {
-            history
-        }));
-    },
-    redo: (headType) => (dispatch, getState) => {
-        const { history } = getState()[headType];
-        history.redo();
-        dispatch(projectActions.autoSaveEnvironment(headType));
-        dispatch(updateState(headType, {
-            history
-        }));
-    },
+    undo: headType => navigate(headType, 'undo'),
+    redo: headType => navigate(headType, 'redo'),
     clearTargetTmpState: (headType) => (dispatch, getState) => {
         let { targetTmpState } = getState()[headType];
         targetTmpState = {};

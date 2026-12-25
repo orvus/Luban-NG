@@ -127,6 +127,25 @@ const forgetMissingProcessedImages = async (models) => {
     await Promise.all(checks);
 };
 
+// Preview status and generated files can change while the drawing stays
+// identical. Keep unsaved changes made outside history (e.g. stock settings).
+function projectSignature(content: string) {
+    if (!content) return null;
+    const data = JSON.parse(content);
+    (data.toolpaths || []).forEach(path => {
+        delete path.status;
+        delete path.toolPathFiles;
+        delete path.modelMap;
+    });
+    return JSON.stringify(data);
+}
+
+function savePoint(state, headType) {
+    if (headType !== HEAD_CNC && headType !== HEAD_LASER) return null;
+    const { history } = state[headType];
+    return { checkpoint: history.checkpoint, signature: projectSignature(state.project[headType].content) };
+}
+
 export const actions = {
     updateState: (headType, state) => {
         return {
@@ -161,7 +180,7 @@ export const actions = {
             }
         });
         operation.redo();
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Material');
         operations.push(operation);
         dispatch(operationHistoryActions.setOperations(headType, operations));
         return true;
@@ -185,7 +204,7 @@ export const actions = {
             }
         });
         operation.redo();
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Profile');
         operations.push(operation);
         dispatch(operationHistoryActions.setOperations(headType, operations));
         return true;
@@ -204,9 +223,10 @@ export const actions = {
         startService(HEAD_PRINTING);
     },
 
-    autoSaveEnvironment: (headType, isSaveEditor = false) => async (dispatch, getState) => {
+    autoSaveEnvironment: (headType, isSaveEditor = false, navigating = false) => async (dispatch, getState) => {
         const editorState = getState()[headType];
-        const { initState } = getState().project[headType];
+        const { initState, savedSignature } = getState().project[headType];
+        if (editorState.history?.grouping) return;
         const { modelGroup } = editorState;
         const models = modelGroup.getModels();
 
@@ -272,7 +292,9 @@ export const actions = {
             envObj.toolpaths = toolPaths;
         }
         const content = JSON.stringify(envObj);
-        dispatch(actions.updateState(headType, { content, unSaved: true, initState: false }));
+        const unSaved = headType === HEAD_PRINTING || editorState.history.dirty
+            || (savedSignature ? savedSignature !== projectSignature(content) : !navigating);
+        dispatch(actions.updateState(headType, { content, unSaved, initState: false }));
         await api.env.saveEnv({ content });
     },
 
@@ -291,14 +313,21 @@ export const actions = {
         }
     },
 
-    clearSavedEnvironment: (headType) => async (dispatch) => {
+    clearSavedEnvironment: (headType, point = null) => async (dispatch, getState) => {
+        if (point) {
+            const { history } = getState()[headType];
+            history.markSaved(point.checkpoint);
+            const unSaved = history.dirty || point.signature !== projectSignature(getState().project[headType].content);
+            dispatch(actions.updateState(headType, { unSaved, savedSignature: point.signature }));
+            if (unSaved) return;
+        }
         try {
             await api.env.removeEnv({ headType });
         } catch (e) {
             log.error(e);
         }
 
-        dispatch(actions.updateState(headType, { unSaved: false }));
+        if (!point) dispatch(actions.updateState(headType, { unSaved: false }));
     },
 
     recoverModels: (promiseArray = [], modActions, models, envHeadType, isGuideTours = false) => (dispatch) => {
@@ -608,7 +637,12 @@ export const actions = {
         });
     },
 
-    setOpenedFileWithType: (headType, openedFile) => async (dispatch) => {
+    setOpenedFileWithType: (headType, openedFile) => async (dispatch, getState) => {
+        const point = savePoint(getState(), headType);
+        if (point) {
+            getState()[headType].history.markSaved(point.checkpoint);
+            dispatch(actions.updateState(headType, { savedSignature: openedFile ? point.signature : null }));
+        }
         openedFile && UniApi.Window.setOpenedFile(openedFile?.name);
         await dispatch(actions.updateState(headType, { findLastEnvironment: false, openedFile, unSaved: false }));
         UniApi.Menu.setItemEnabled('save', !!openedFile);
@@ -616,6 +650,7 @@ export const actions = {
 
     saveAsFile: (headType) => async (dispatch, getState) => {
         const { unSaved, openedFile, targetFile } = getState().project[headType];
+        const point = savePoint(getState(), headType);
         let tmpFile, newTargetFile;
         if (unSaved || !openedFile) {
             const { body: { targetFile: insideTargetFile } } = await api.env.packageEnv({ headType });
@@ -638,7 +673,7 @@ export const actions = {
                 if (newOpenedFile) {
                     dispatch(actions.setOpenedFileWithType(headType, newOpenedFile));
                 }
-                dispatch(actions.clearSavedEnvironment(headType));
+                dispatch(actions.clearSavedEnvironment(headType, point));
 
                 resolve(); // done
             });
@@ -697,6 +732,7 @@ export const actions = {
             return true;
         }
 
+        const point = savePoint(getState(), headType);
         const { body: { targetFile } } = await api.env.packageEnv({ headType });
         await dispatch(actions.updateState(headType, { targetFile }));
         const tmpFile = `/Tmp/${targetFile}`;
@@ -705,7 +741,7 @@ export const actions = {
                 resolve(true);
             });
         });
-        await dispatch(actions.clearSavedEnvironment(headType));
+        await dispatch(actions.clearSavedEnvironment(headType, point));
 
         return true;
     },

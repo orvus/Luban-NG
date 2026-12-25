@@ -250,8 +250,10 @@ class ModelGroup2D extends EventEmitter {
         });
     }
 
-    public removeModel(model: TModel) {
-        if (model instanceof SvgModel) {
+    public removeModel(model: TModel, keepForUndo = false) {
+        if (keepForUndo) {
+            this.object.remove(model.meshObject);
+        } else if (model instanceof SvgModel) {
             model.meshObject.remove(model.modelObject3D);
             model.meshObject.remove(model.processObject3D);
 

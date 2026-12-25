@@ -88,6 +88,10 @@ import UpdateHrefOperation2D from '../operation-history/UpdateHrefOperation2D';
 import { toast } from '../../ui/components/Toast';
 import { makeSceneToast } from '../../ui/views/toasts/SceneToast';
 import AddMaterialTestGenerate from '../operation-history/AddMaterialTestGenerate';
+import ProfileOperation from '../operation-history/ProfileOperation';
+import askDxfImport from '../../ui/pages/CncLaserShared/DxfImportDialog';
+import type { DxfSummary } from '../../../shared/lib/DXFParser/physical';
+import { planSvgImport } from '../../lib/svgPlacement';
 import askSvgImport from '../../ui/pages/CncLaserShared/SvgImportDialog';
 import askSvgColorImport from '../../ui/pages/laser-main/svgImportPopup';
 import { getModelColorPalette } from '../../toolpaths/utils';
@@ -171,7 +175,7 @@ function shouldProcessModel(selectedModel) {
 async function recordScaleActionsToHistory(scaleActionsFn, elements, SVGActions, headType, machine, dispatch) {
     if (typeof scaleActionsFn === 'function') {
         const tmpTransformationState = {};
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Scale');
         for (const element of elements) {
             const svgModel = SVGActions.getSVGModelByElement(element);
             tmpTransformationState[element.id] = {
@@ -727,9 +731,13 @@ export const actions = {
                     x: Math.min(size.x, coordinateSize.x),
                     y: Math.min(size.y, coordinateSize.y)
                 };
-                const transformation = await askSvgImport(svgImport, {
+                const areaInfo = {
                     size: area, origin: coordinateMode.setting.sizeMultiplyFactor, rotary: materials.isRotate
-                }, originalName);
+                };
+                const plan = planSvgImport(svgImport, areaInfo, materials.isRotate ? 'bottom' : 'center', '', '');
+                const transformation = /\.dxf$/i.test(originalName) && plan.valid && !plan.confirm
+                    ? plan.transformation
+                    : await askSvgImport(svgImport, areaInfo, originalName);
                 if (!transformation) return;
                 placement = { transformation, sourceType: SOURCE_TYPE.SVG, snapGeometry };
             }
@@ -759,6 +767,7 @@ export const actions = {
                             isLimit
                         })
                     );
+                    if (imported === null) return;
                     if (imported) {
                         dispatch(actions.switchToPage(headType, PAGE_PROCESS));
                         return;
@@ -792,8 +801,14 @@ export const actions = {
         };
 
         try {
-            type UploadResponse = { body: Parameters<typeof importImage>[0] };
-            const info = fileInfo || (await api.uploadImage(formData) as UploadResponse).body;
+            type UploadResponse = { body: Parameters<typeof importImage>[0] & { dxfImport?: DxfSummary } };
+            let info = fileInfo || (await api.uploadImage(formData) as UploadResponse).body;
+            if (info.dxfImport) {
+                const selection = await askDxfImport(info.dxfImport, info.originalName);
+                if (!selection) return;
+                formData.append('dxfSelection', JSON.stringify(selection));
+                info = (await api.uploadImage(formData) as UploadResponse).body;
+            }
             await importImage(info);
         } catch (err) {
             log.error(err);
@@ -810,46 +825,60 @@ export const actions = {
 
     importSvgColorLayers: (
         headType,
-        { originalName, uploadName, sourceWidth, sourceHeight, mode, colorPalette, placement = {}, isLimit = true }
+        { originalName, uploadName, sourceWidth, sourceHeight, mode, colorPalette, placement = {}, isLimit = true, replaceModel = null }
     ) => async (dispatch, getState) => {
-        const { autoPreviewEnabled, displayedType } = getState()[headType];
+        const { autoPreviewEnabled, displayedType, history } = getState()[headType];
+        const revision = history.revision;
         const splitRes = await api.splitSvgByColor({
             uploadName,
             snapGeometry: 'transformation' in placement,
             colorPalette
         });
         const layers = splitRes && splitRes.body && splitRes.body.layers;
+        if (revision !== history.revision) return null;
         if (!Array.isArray(layers) || layers.length === 0) {
             return false;
         }
 
         const baseName = path.basename(originalName, path.extname(originalName));
-        for (const layer of layers) {
-            const pathType = layer.role === 'fill' ? 'fill' : 'path';
-            const label = layer.role === 'fill'
-                ? i18n._('key-Laser/ToolpathParameters-Fill')
-                : i18n._('key-Laser/ToolpathParameters-Stroke');
-            const layerName = `${baseName} ${label} ${layer.hex}`;
-            await dispatch(
-                actions.generateModel(headType, {
-                    ...placement,
-                    snapGeometry: layer.snapGeometry,
-                    originalName: layerName,
-                    uploadName: layer.uploadName,
-                    sourceWidth: layer.sourceWidth || sourceWidth,
-                    sourceHeight: layer.sourceHeight || sourceHeight,
-                    mode,
-                    config: {
-                        svgNodeName: 'image'
-                    },
-                    isLimit
-                })
-            );
-            dispatch(processActions.createToolPathForSelected(headType, {
-                name: `${label} ${layer.hex}`,
-                pathType
-            }));
+        history.beginGroup('Import');
+        try {
+            for (const layer of layers) {
+                const pathType = layer.role === 'fill' ? 'fill' : 'path';
+                const label = layer.role === 'fill'
+                    ? i18n._('key-Laser/ToolpathParameters-Fill')
+                    : i18n._('key-Laser/ToolpathParameters-Stroke');
+                const layerName = `${baseName} ${label} ${layer.hex}`;
+                await dispatch(
+                    actions.generateModel(headType, {
+                        ...placement,
+                        snapGeometry: layer.snapGeometry,
+                        originalName: layerName,
+                        uploadName: layer.uploadName,
+                        sourceWidth: layer.sourceWidth || sourceWidth,
+                        sourceHeight: layer.sourceHeight || sourceHeight,
+                        mode,
+                        config: {
+                            svgNodeName: 'image'
+                        },
+                        isLimit
+                    })
+                );
+                dispatch(processActions.createToolPathForSelected(headType, {
+                    name: `${label} ${layer.hex}`,
+                    pathType
+                }));
+            }
+            if (replaceModel) {
+                dispatch(actions.selectTargetModel(headType, replaceModel));
+                dispatch(actions.removeSelectedModel(headType));
+            }
+        } catch (error) {
+            history.finishGroup(true);
+            throw error;
         }
+        history.finishGroup();
+        dispatch(actions.updateState(headType, { history }));
 
         if (autoPreviewEnabled) {
             dispatch(processActions.preview(headType));
@@ -881,23 +910,31 @@ export const actions = {
                     sourceHeight: model.sourceHeight,
                     mode: model.mode,
                     colorPalette: getModelColorPalette(model),
+                    replaceModel: model,
                     isLimit: false
                 })
             );
             if (imported) {
-                dispatch(actions.selectTargetModel(headType, model));
-                dispatch(actions.removeSelectedModel(headType));
                 dispatch(actions.switchToPage(headType, PAGE_PROCESS));
             }
             return;
         }
 
-        for (const model of selectedModels) {
-            dispatch(actions.selectTargetModel(headType, model));
-            dispatch(processActions.createToolPathForSelected(headType, {
-                name: model.modelName || model.originalName
-            }));
+        const { history } = getState()[headType];
+        history.beginGroup('Plan');
+        try {
+            for (const model of selectedModels) {
+                dispatch(actions.selectTargetModel(headType, model));
+                dispatch(processActions.createToolPathForSelected(headType, {
+                    name: model.modelName || model.originalName
+                }));
+            }
+        } catch (error) {
+            history.finishGroup(true);
+            throw error;
         }
+        history.finishGroup();
+        dispatch(actions.updateState(headType, { history }));
         dispatch(projectActions.autoSaveEnvironment(headType));
     },
 
@@ -1155,7 +1192,7 @@ export const actions = {
             svgActions: SVGActions,
             target: model
         });
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Import');
         operations.push(operation);
 
         dispatch(operationHistoryActions.setOperations(headType, operations));
@@ -1414,6 +1451,8 @@ export const actions = {
             return;
         }
         const selectedModel = selectedModels[0];
+        const { history } = getState()[headType];
+        const navigation = history.navigation;
 
         if (
             selectedModel.sourceType !== 'raster'
@@ -1429,7 +1468,9 @@ export const actions = {
             await selectedModel.uploadSourceImage();
         }
 
+        if (history.navigation !== navigation) return;
         const options = selectedModel.getTaskInfo();
+        options.historyNavigation = navigation;
         options.transformation = {
             width: options.transformation.width,
             height: options.transformation.height
@@ -1500,6 +1541,7 @@ export const actions = {
             taskId: uuid(),
             headType: headType,
             data: {
+                historyRevision: getState()[headType].history.revision,
                 config: svgClippingOption,
                 modelInfos: taskInfos
             }
@@ -1511,7 +1553,7 @@ export const actions = {
 
         SVGActions.duplicateSelectedModel();
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Duplicate');
         for (const svgModel of modelGroup.getSelectedModelArray()) {
             const operation = new AddOperation2D({
                 target: svgModel,
@@ -1595,35 +1637,12 @@ export const actions = {
 
     removeSelectedModel: headType => (dispatch, getState) => {
         const { modelGroup, SVGActions, toolPathGroup } = getState()[headType];
-        const operations = new CompoundOperation();
-        for (const svgModel of modelGroup.getSelectedModelArray()) {
-            const operation = new DeleteOperation2D({
-                target: svgModel,
-                svgActions: SVGActions,
-                toolPathGroup,
-                toolPaths: toolPathGroup.toolPaths.filter(item => {
-                    if (item.modelMap.has(svgModel.modelID)) {
-                        item.modelMap.delete(svgModel.modelID);
-                        return true;
-                    }
-                    return false;
-                })
-            });
-            operations.push(operation);
-        }
-
-        const { selectedModelIDArray } = modelGroup.getState();
-        const toolPaths = toolPathGroup.getToolPaths();
-        toolPaths.forEach(item => {
-            for (const id of selectedModelIDArray) {
-                if (item.modelMap.has(id)) {
-                    item.modelMap.delete(id);
-                }
-            }
-        });
-
-        SVGActions.deleteSelectedElements();
-        const modelState = modelGroup.removeSelectedModel();
+        const operations = new CompoundOperation('Delete');
+        if (!modelGroup.getSelectedModelArray().length) return;
+        const operation = new DeleteOperation2D({ modelGroup, svgActions: SVGActions, toolPathGroup });
+        operation.redo();
+        operations.push(operation);
+        const modelState = modelGroup.getState();
 
         dispatch(operationHistoryActions.setOperations(headType, operations));
         dispatch(
@@ -1675,6 +1694,8 @@ export const actions = {
      */
     onReceiveProcessImageTaskResult: (headType, taskResult) => async (dispatch, getState) => {
         const { SVGActions, modelGroup, progressStatesManager } = getState()[headType];
+        if (taskResult.data.historyNavigation !== undefined
+            && taskResult.data.historyNavigation !== getState()[headType].history.navigation) return;
         const model = modelGroup.getModel(taskResult.data.modelID);
         if (!model) {
             return;
@@ -1710,7 +1731,7 @@ export const actions = {
                 fromHref: model.resource.processedFile.name,
                 toHref: processImageName
             });
-            const operations = new CompoundOperation();
+            const operations = new CompoundOperation('Image');
             operations.push(operation);
             dispatch(operationHistoryActions.setOperations(headType, operations));
         }
@@ -1739,8 +1760,11 @@ export const actions = {
      */
     onReceiveSVGClippingTaskResult: (headType, taskResult) => async (dispatch, getState) => {
         // const { SVGActions, modelGroup, progressStatesManager, materials } = getState()[headType];
-        const { progressStatesManager, history, toolPathGroup } = getState()[headType];
-        // const { machine } = getState();
+        const { progressStatesManager, history, modelGroup } = getState()[headType];
+        const selected = modelGroup.getSelectedModelArray();
+        const submitted = taskResult.data?.modelInfos;
+        if (!submitted || history.revision !== taskResult.data.historyRevision || selected.length !== submitted.length
+            || selected.some((model, i) => model.modelID !== submitted[i].modelID)) return;
 
         if (taskResult.taskStatus === 'failed') {
             dispatch(
@@ -1760,48 +1784,36 @@ export const actions = {
             return;
         }
 
-        let historyCount = 0;
-
-        if (config.type === SVGClippingType.Union || config.type === SVGClippingType.Clip) {
-            dispatch(actions.removeSelectedModel(headType));
-            const toolPaths = toolPathGroup.getToolPaths();
-            toolPaths.forEach(item => {
-                if (item.modelMap.size === 0) {
-                    toolPathGroup.deleteToolPath(item.id);
-                }
-            });
-            historyCount++;
-        }
-
-        for (let i = 0; i < result.length; i++) {
-            const res = result[i];
-
-            // const { modelID, resultType, sourceWidth, sourceHeight, baseWidth, baseHeight, transformation, filename } = res;
-            const { resultType, sourceWidth, sourceHeight, transformation, filename } = res;
-
-            if (resultType === SVGClippingResultType.Add) {
-                dispatch(actions.generateModel(headType, {
-                    originalName: filename,
-                    uploadName: filename,
-                    sourceWidth,
-                    sourceHeight,
-                    mode: 'vector',
-                    sourceType: 'svg',
-                    transformation: {
-                        ...transformation
-                    }
-                }));
+        history.beginGroup('Clip');
+        try {
+            if (config.type === SVGClippingType.Union || config.type === SVGClippingType.Clip) {
+                dispatch(actions.removeSelectedModel(headType));
             }
+            for (let i = 0; i < result.length; i++) {
+                const res = result[i];
+                // const { modelID, resultType, sourceWidth, sourceHeight, baseWidth, baseHeight, transformation, filename } = res;
+                const { resultType, sourceWidth, sourceHeight, transformation, filename } = res;
+                if (resultType === SVGClippingResultType.Add) {
+                    await dispatch(actions.generateModel(headType, {
+                        originalName: filename,
+                        uploadName: filename,
+                        sourceWidth,
+                        sourceHeight,
+                        mode: 'vector',
+                        sourceType: 'svg',
+                        transformation: {
+                            ...transformation
+                        }
+                    }));
+                }
+            }
+        } catch (error) {
+            history.finishGroup(true);
+            throw error;
         }
-
-        historyCount += result.length;
-
-        const operations = new CompoundOperation();
-        for (let i = 0; i < historyCount; i++) {
-            const pop = history.pop();
-            operations.push(pop);
-        }
-        dispatch(operationHistoryActions.setOperations(headType, operations));
+        history.finishGroup();
+        dispatch(actions.updateState(headType, { history }));
+        dispatch(projectActions.autoSaveEnvironment(headType));
 
         dispatch(actions.clearSelection(headType));
 
@@ -1879,11 +1891,21 @@ export const actions = {
         if (getState().project.general.opening) {
             return;
         }
-        modelGroup.setModelLocked([model], locked);
-        if (locked && modelGroup.getSelectedModelArray().includes(model)) {
-            dispatch(actions.clearSelection(headType));
-        }
-        dispatch(projectActions.autoSaveEnvironment(headType));
+        if (Boolean(model.locked) === locked) return;
+        const operation = new ProfileOperation<boolean>({
+            from: !locked,
+            to: locked,
+            apply: value => {
+                modelGroup.setModelLocked([model], value);
+                if (value && modelGroup.getSelectedModelArray().includes(model)) {
+                    dispatch(actions.clearSelection(headType));
+                }
+            }
+        });
+        operation.redo();
+        const operations = new CompoundOperation('Lock');
+        operations.push(operation);
+        dispatch(operationHistoryActions.setOperations(headType, operations));
         dispatch(baseActions.render(headType));
     },
 
@@ -1908,7 +1930,7 @@ export const actions = {
             to: order
         });
         operation.redo();
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Order');
         operations.push(operation);
         // Adding to the history also autosaves the project.
         dispatch(operationHistoryActions.setOperations(headType, operations));
@@ -1938,7 +1960,7 @@ export const actions = {
         if (drawingToolsDisabled(getState().project.general.opening, editor)) return;
         const operation = new AnnotationsOperation(editor.modelGroup, next);
         operation.redo();
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Annotation');
         operations.push(operation);
         dispatch(operationHistoryActions.setOperations(headType, operations));
         dispatch(baseActions.render(headType));
@@ -1956,7 +1978,7 @@ export const actions = {
         }
         const operation = new DrawingLayersOperation({ modelGroup, svgActions: SVGActions, from, to });
         operation.redo();
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Layer');
         operations.push(operation);
         dispatch(operationHistoryActions.setOperations(headType, operations));
         dispatch(baseActions.render(headType));
@@ -1974,7 +1996,7 @@ export const actions = {
             updateOutput: patch => dispatch(baseActions.updateState(headType, patch))
         });
         operation.redo();
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Visibility');
         operations.push(operation);
         dispatch(operationHistoryActions.setOperations(headType, operations));
         dispatch(actions.resetProcessState(headType));
@@ -2021,7 +2043,7 @@ export const actions = {
                 svgActions: SVGActions,
                 target: newSVGModel
             });
-            const operations = new CompoundOperation();
+            const operations = new CompoundOperation('Draw');
             operations.push(operation);
             dispatch(operationHistoryActions.setOperations(headType, operations));
         }
@@ -2211,7 +2233,7 @@ export const actions = {
             svgActions: SVGActions,
             models: backupModels
         });
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Test');
         operations.push(operation);
         dispatch(operationHistoryActions.setOperations(headType, operations));
         progress(1);
@@ -2391,7 +2413,7 @@ export const actions = {
                 svgActions: SVGActions,
                 models: backupModels
             });
-            const operations = new CompoundOperation();
+            const operations = new CompoundOperation('Test');
             operations.push(operation);
             dispatch(operationHistoryActions.setOperations(headType, operations));
             progress(1);
@@ -2438,7 +2460,7 @@ export const actions = {
 
         SVGActions.paste();
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Paste');
         for (const svgModel of modelGroup.getSelectedModelArray()) {
             const operation = new AddOperation2D({
                 target: svgModel,
@@ -2524,7 +2546,7 @@ export const actions = {
 
         SVGActions.moveElementsFinish(elements, options);
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Move');
         for (const element of elements) {
             const svgModel = SVGActions.getSVGModelByElement(element);
             if (whetherTransformed(tmpTransformationState[element.id], svgModel.transformation)) {
@@ -2559,7 +2581,7 @@ export const actions = {
 
         SVGActions.moveElementsImmediately(elements, options);
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Move');
         for (const element of elements) {
             const svgModel = SVGActions.getSVGModelByElement(element);
             if (whetherTransformed(tmpTransformationState[element.id], svgModel.transformation)) {
@@ -2836,7 +2858,7 @@ export const actions = {
 
         SVGActions.rotateElementsFinish(elements);
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Rotate');
         for (const element of elements) {
             const svgModel = SVGActions.getSVGModelByElement(element);
             if (whetherTransformed(tmpTransformationState[element.id], svgModel.transformation)) {
@@ -2871,7 +2893,7 @@ export const actions = {
 
         SVGActions.rotateElementsImmediately(elements, options);
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Rotate');
         for (const element of elements) {
             const svgModel = SVGActions.getSVGModelByElement(element);
             if (whetherTransformed(tmpTransformationState[element.id], svgModel.transformation)) {
@@ -3442,7 +3464,7 @@ export const actions = {
     drawLine: (headType, line, closedLoop) => (dispatch, getState) => {
         const { contentGroup, history } = getState()[headType];
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Draw');
         const operation = new DrawLine({
             target: line,
             closedLoop,
@@ -3463,7 +3485,7 @@ export const actions = {
 
             const deletedLineEles = contentGroup.drawGroup.onDelete();
             if (deletedLineEles.length > 0) {
-                const operations = new CompoundOperation();
+                const operations = new CompoundOperation('Draw');
                 const operation = new DrawDelete({
                     target: deletedLineEles,
                     drawGroup: contentGroup.drawGroup
@@ -3481,7 +3503,7 @@ export const actions = {
     drawTransform: (headType, before, after) => (dispatch, getState) => {
         const { contentGroup, history } = getState()[headType];
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Draw');
         const operation = new DrawTransform({
             before,
             after,
@@ -3515,7 +3537,7 @@ export const actions = {
                 dispatch(actions.removeSelectedModelsByCallback(headType, 'select'));
                 return;
             }
-            const operations = new CompoundOperation();
+            const operations = new CompoundOperation('Draw');
             const operation = new DrawTransformComplete({
                 svgModel: model,
                 before,
@@ -3548,7 +3570,7 @@ export const actions = {
             return;
         }
 
-        const operations = new CompoundOperation();
+        const operations = new CompoundOperation('Draw');
         const operation = new DrawStart({
             elemID: elem ? elem.getAttribute('id') : '',
             contentGroup

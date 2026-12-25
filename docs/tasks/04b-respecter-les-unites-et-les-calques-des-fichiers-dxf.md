@@ -1,6 +1,6 @@
 # 04B — Respecter les unités et les calques des fichiers DXF
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -20,8 +20,8 @@ Importer à la bonne échelle une pièce dessinée en CAO et choisir les entité
 
 ## Critères d’acceptation
 
-- [ ] Un cercle de 1 pouce donne un diamètre de 25,4 mm à 0,01 mm près. Le chargement d’un bloc tourné conserve le centre et la position de ses perçages.
-- [ ] Un DXF sans unité attend une confirmation. Les calques désélectionnés ne produisent aucun parcours.
+- [x] Un cercle de 1 pouce donne un diamètre de 25,4 mm à 0,01 mm près. Le chargement d’un bloc tourné conserve le centre et la position de ses perçages.
+- [x] Un DXF sans unité attend une confirmation. Les calques désélectionnés ne produisent aucun parcours.
 
 ## Tests et recette
 
@@ -31,6 +31,8 @@ Importer à la bonne échelle une pièce dessinée en CAO et choisir les entité
 ## Point de vigilance
 
 Une projection silencieuse peut superposer des entités. Demander une décision pour les éléments hors plan.
+
+[Recette logicielle et captures](../validation-03c-04b.md)
 
 ## Points d’entrée
 
