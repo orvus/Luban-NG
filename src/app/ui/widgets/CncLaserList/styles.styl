@@ -372,3 +372,70 @@
         background: #FFF4DC;
     }
 }
+
+.operation-position {
+    margin-right: 6px;
+    color: #575859;
+    font-variant-numeric: tabular-nums;
+}
+
+.inactive {
+    font-size: 11px;
+    color: #575859;
+}
+
+.operations {
+    padding: 8px 16px;
+    font-size: 12px;
+    line-height: 18px;
+    color: #575859;
+    overflow-wrap: anywhere;
+
+    details, .issues {
+        max-height: 108px;
+        overflow: auto;
+        padding: 4px 0;
+    }
+
+    summary, label {
+        cursor: pointer;
+        color: #2A2C2E;
+        padding: 3px 0;
+    }
+
+    label {
+        display: flex;
+        align-items: center;
+        input {
+            margin-right: 6px;
+        }
+    }
+
+    button {
+        border: 1px solid #B9BCBF;
+        border-radius: 4px;
+        background: white;
+        padding: 3px 8px;
+        cursor: pointer;
+
+        &:disabled {
+            cursor: default;
+            opacity: .6;
+        }
+    }
+}
+
+.operation-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin: 4px 0;
+}
+
+.blocking {
+    border-left: 3px solid #C25D14;
+    padding: 4px 8px;
+    background: #FFF4E8;
+    color: #763A10;
+}

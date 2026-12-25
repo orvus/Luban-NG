@@ -34,6 +34,7 @@ import {
     resolveToolChangeZOffset,
 } from '../../../../../shared/lib/cncToolChange';
 import useListResize from '../useListResize';
+import OperationControls from './OperationControls';
 
 // Height of the tool path list, shared by laser and CNC and kept in editor.json.
 const LIST_SIZE_STORE_KEY = 'toolPathListSize';
@@ -216,7 +217,7 @@ ToolChangeRow.propTypes = {
 };
 
 const ToolpathItem = ({
-    toolPath, selectedToolPathIDArray, selectToolPathId, selectOneToolPathId, selectToolPathById,
+    toolPath, position, onMove, selectedToolPathIDArray, selectToolPathId, selectOneToolPathId, selectToolPathById,
     onClickVisible, setEditingToolpath, disabled, showContextMenu, onSetPreviewColor, showToolName
 }) => {
     if (!toolPath) {
@@ -224,6 +225,9 @@ const ToolpathItem = ({
     }
     function handleOnDoubleClick(e) {
         e.stopPropagation();
+        if (disabled) {
+            return;
+        }
         setEditingToolpath(toolPath);
         selectToolPathById(toolPath.id);
     }
@@ -267,6 +271,23 @@ const ToolpathItem = ({
                 )}
                 role="button"
                 tabIndex="0"
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                onKeyDown={(event) => {
+                    if (disabled || event.target !== event.currentTarget) {
+                        return;
+                    }
+                    const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+                    if (event.altKey && arrow) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        selectToolPathById(toolPath.id);
+                        onMove(toolPath.id, event.key === 'ArrowUp' ? -1 : 1);
+                    } else if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        selectToolPathById(toolPath.id);
+                    }
+                }}
                 onMouseUp={(e) => {
                     if (e.button === 2) { // right click
                         // item is selected, do not select again
@@ -292,6 +313,9 @@ const ToolpathItem = ({
                     onDoubleClick={handleOnDoubleClick}
                     onClick={handleOnClick}
                 >
+                    <span className={styles['operation-position']}>
+                        {position}
+                    </span>
                     {toolPath.previewColor && (
                         <PreviewColorSwatch
                             color={toolPath.previewColor}
@@ -319,13 +343,14 @@ const ToolpathItem = ({
                             // ...getIconStatus(toolPath.status)
                         )}
                     />
+                    {!toolPath.visible && <span className={styles.inactive}>{i18n._('key-CncLaser/Operations-Inactive')}</span>}
                     {!toolPath.visible && (
                         <SvgIcon
                             size={24}
                             color="#BFBFBF"
                             name="HideNormal"
                             type={['static']}
-                            title={i18n._('key-CncLaser/ToolPathList/Button/-Hide')}
+                            title={i18n._('key-CncLaser/Operations-Enable')}
                             onClick={handleOnClickVisible}
                             disabled={disabled}
                         />
@@ -335,7 +360,7 @@ const ToolpathItem = ({
                             type={['static']}
                             size={24}
                             name="ShowNormal"
-                            title={i18n._('key-CncLaser/ToolPathList/Button/-Show')}
+                            title={i18n._('key-CncLaser/Operations-Disable')}
                             onClick={handleOnClickVisible}
                             disabled={disabled}
                         />
@@ -346,6 +371,8 @@ const ToolpathItem = ({
     );
 };
 ToolpathItem.propTypes = {
+    position: PropTypes.number.isRequired,
+    onMove: PropTypes.func.isRequired,
     toolPath: PropTypes.object.isRequired,
     selectedToolPathIDArray: PropTypes.array.isRequired,
     selectToolPathId: PropTypes.func.isRequired,
@@ -365,6 +392,7 @@ const ToolPathListBox = (props) => {
     const isOnABPosition = useSelector(state => state.laser?.isOnABPosition);
     const page = useSelector(state => state[props.headType]?.page);
     const toolPaths = useSelector(state => state[props.headType]?.toolPathGroup?.getToolPaths(), shallowEqual);
+    const objects = useSelector(state => state[props.headType]?.modelGroup?.models);
     const selectedToolPathIDArray = useSelector(state => state[props.headType]?.toolPathGroup?.selectedToolPathArray, shallowEqual);
     const inProgress = useSelector(state => state[props.headType]?.inProgress);
     const displayedType = useSelector(state => state[props.headType]?.displayedType);
@@ -378,7 +406,7 @@ const ToolPathListBox = (props) => {
         && selectedModelArray.length === 1
         ? getModelColorPalette(selectedModelArray[0])
         : null;
-    const contextMenuDisabled = (selectedToolPathIDArray.length !== 1);
+    const contextMenuDisabled = isOnABPosition || inProgress || selectedToolPathIDArray.length !== 1;
     const selectedFirstToolPathId = selectedToolPathIDArray.length === 1 ? selectedToolPathIDArray[0] : null;
     const selectedFirstToolPath = toolPaths.find(d => d.id === selectedFirstToolPathId);
     const [editingToolpath, setEditingToolpath] = useState(null);
@@ -418,6 +446,14 @@ const ToolPathListBox = (props) => {
             dispatch(editorActions.refreshToolPathPreview(props.headType));
         },
         commitGenerateToolPath: (toolPathId) => dispatch(editorActions.commitGenerateToolPath(props.headType, toolPathId)),
+        move: (id, delta) => {
+            const position = toolPaths.findIndex(path => path.id === id);
+            if (toolPaths[position + delta]) {
+                const move = delta < 0 ? editorActions.toolPathToUp : editorActions.toolPathToDown;
+                dispatch(move(props.headType, id));
+                dispatch(editorActions.refreshToolPathPreview(props.headType));
+            }
+        },
         toolPathToUp: () => {
             if (selectedFirstToolPathId && toolPaths[0].id !== selectedFirstToolPathId) {
                 dispatch(editorActions.toolPathToUp(props.headType, selectedFirstToolPathId));
@@ -525,7 +561,7 @@ const ToolPathListBox = (props) => {
                     >
                         {toolPaths && (() => {
                             let previousVisible = null;
-                            return toolPaths.map((toolPath) => {
+                            return toolPaths.map((toolPath, index) => {
                                 const rows = [];
                                 const counts = countsForToolChange(toolPath);
                                 if (
@@ -551,6 +587,8 @@ const ToolPathListBox = (props) => {
                                 rows.push(
                                     <ToolpathItem
                                         toolPath={toolPath}
+                                        position={index + 1}
+                                        onMove={actions.move}
                                         key={toolPath.id}
                                         selectedToolPathIDArray={selectedToolPathIDArray}
                                         selectOneToolPathId={actions.selectOneToolPathId}
@@ -579,6 +617,21 @@ const ToolPathListBox = (props) => {
                     onPointerCancel={onResizeEnd}
                     onDoubleClick={onResizeReset}
                 />
+                {toolPaths.length > 0 && (
+                    <OperationControls
+                        paths={toolPaths}
+                        selected={selectedFirstToolPath}
+                        objects={objects}
+                        disabled={Boolean(isOnABPosition || inProgress)}
+                        onDuplicate={(name) => {
+                            dispatch(editorActions.duplicateOperation(props.headType, selectedFirstToolPathId, name));
+                        }}
+                        onEdit={(changes) => {
+                            dispatch(editorActions.updateToolPath(props.headType, selectedFirstToolPathId, changes));
+                            dispatch(editorActions.refreshToolPathPreview(props.headType));
+                        }}
+                    />
+                )}
                 <div className={classNames(
                     'border-radius-bottom-8',
                     'padding-horizontal-16',
@@ -597,7 +650,7 @@ const ToolPathListBox = (props) => {
                     >
                         <SvgIcon
                             name="Delete"
-                            disabled={isOnABPosition || selectedToolPathIDArray.length < 1}
+                            disabled={isOnABPosition || inProgress || selectedToolPathIDArray.length < 1}
                             size={24}
                             title={i18n._('key-CncLaser/ToolPathList/Button/-Delete')}
                             onClick={() => actions.deleteToolPath(selectedFirstToolPathId)}
@@ -612,14 +665,14 @@ const ToolPathListBox = (props) => {
                             className={classNames(
                                 'margin-horizontal-8',
                             )}
-                            disabled={isOnABPosition || selectedToolPathIDArray.length !== 1}
+                            disabled={isOnABPosition || inProgress || selectedToolPathIDArray.length !== 1}
                             title={i18n._('key-CncLaser/ToolPathList/Button/-Prioritize')}
                             onClick={() => actions.toolPathToUp(selectedToolPathIDArray)}
                             name="Prioritize"
                             size={24}
                         />
                         <SvgIcon
-                            disabled={isOnABPosition || selectedToolPathIDArray.length !== 1}
+                            disabled={isOnABPosition || inProgress || selectedToolPathIDArray.length !== 1}
                             title={i18n._('key-CncLaser/ToolPathList/Button/-Deprioritize')}
                             onClick={() => actions.toolPathToDown(selectedToolPathIDArray)}
                             name="Deprioritize"

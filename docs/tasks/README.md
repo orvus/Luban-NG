@@ -71,7 +71,7 @@ P0 couvre les fondations et contrôles prioritaires. P1 couvre les fonctions de 
 | ID | Tâche | Priorité | État | Prérequis |
 | --- | --- | --- | --- | --- |
 | [03A](03a-organiser-le-dessin-en-calques-nommes.md) | Organiser le dessin en calques nommés | P1 | En revue | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md) |
-| [03B](03b-piloter-les-operations-independamment-des-calques.md) | Piloter les opérations indépendamment des calques | P1 | À faire | [03A](03a-organiser-le-dessin-en-calques-nommes.md) |
+| [03B](03b-piloter-les-operations-independamment-des-calques.md) | Piloter les opérations indépendamment des calques | P1 | En revue | [03A](03a-organiser-le-dessin-en-calques-nommes.md) |
 | [03C](03c-rendre-lhistorique-et-les-commandes-annuler-et-retablir-fiables.md) | Rendre l’historique et les commandes Annuler et Rétablir fiables | P1 | À faire | [03A](03a-organiser-le-dessin-en-calques-nommes.md), [03B](03b-piloter-les-operations-independamment-des-calques.md) |
 | [03D](03d-securiser-la-sauvegarde-automatique-et-la-restauration.md) | Sécuriser la sauvegarde automatique et la restauration | P1 | À faire | [03B](03b-piloter-les-operations-independamment-des-calques.md), [03C](03c-rendre-lhistorique-et-les-commandes-annuler-et-retablir-fiables.md) |
 | [03E](03e-mesurer-distances-angles-diametres-et-entraxes.md) | Mesurer distances, angles, diamètres et entraxes | P1 | À faire | [03A](03a-organiser-le-dessin-en-calques-nommes.md) |

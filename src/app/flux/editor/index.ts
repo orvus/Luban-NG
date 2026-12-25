@@ -436,8 +436,13 @@ export const actions = {
                 const { toolPathGroup } = getState()[headType];
                 const progressStatesManager = getState()[headType].progressStatesManager as ProgressStatesManager;
 
-                // Failure
-                if (headType !== toolPathTaskResult.headType || toolPathTaskResult.taskStatus === 'failed') {
+                // Ignore whole obsolete batches, including failures from an older revision.
+                if (headType !== toolPathTaskResult.headType
+                    || !toolPathTaskResult.data?.some(task => toolPathGroup.getPendingToolPath(task.taskId))) {
+                    return;
+                }
+                if (toolPathTaskResult.taskStatus === 'failed') {
+                    toolPathTaskResult.data.forEach(task => toolPathGroup.getPendingToolPath(task.taskId)?.invalidateCalculation());
                     dispatch(
                         baseActions.updateState(headType, {
                             stage: STEP_STAGE.CNC_LASER_GENERATE_TOOLPATH_FAILED,
@@ -481,24 +486,26 @@ export const actions = {
                 }
 
                 toolPathTaskResult.data.forEach((taskResult) => {
-                    const toolPath = toolPathGroup._getToolPath(taskResult.taskId);
-
-                    // update stage for generate tool path
-                    progressStatesManager.startNextStep();
+                    const toolPath = toolPathGroup.getPendingToolPath(taskResult.taskId);
 
                     if (toolPath) {
+                        progressStatesManager.startNextStep();
                         taskResult.filenames = filenameResults.find(d => d && d.taskId === taskResult.taskId)?.filenames;
                         // progressStatesManager.startNextStep();
                         const promise = new Promise<boolean>((resolve) => {
                             workerManager.toolpathRenderer(taskResult, (payload) => {
                                 const { status, value } = payload;
+                                if (toolPath.pendingTaskId !== taskResult.taskId) {
+                                    resolve(false);
+                                    return;
+                                }
 
                                 switch (status) {
                                     case 'succeed': {
                                         log.info('Rendering tool path... succeed.');
                                         const { shouldGenerateGcodeCounter } = getState()[headType];
 
-                                        const toolpath = toolPathGroup._getToolPath(taskResult.taskId) as ToolPath;
+                                        const toolpath = toolPathGroup.getPendingToolPath(taskResult.taskId) as ToolPath;
                                         if (toolpath) {
                                             toolpath.onGenerateToolpathFinail();
                                         }
@@ -520,7 +527,7 @@ export const actions = {
                                     }
                                     case 'data': {
                                         const { taskResult: newTaskResult, index, renderResult } = value;
-                                        const toolpath = toolPathGroup._getToolPath(newTaskResult.taskId);
+                                        const toolpath = toolPathGroup.getPendingToolPath(newTaskResult.taskId);
 
                                         if (toolpath) {
                                             toolpath.onGenerateToolpathModel(newTaskResult.data[index], newTaskResult.filenames[index], renderResult);
@@ -1343,8 +1350,9 @@ export const actions = {
                     if (item.modelMap.size === 1) {
                         dispatch(actions.deleteToolPath(headType, [item.id]));
                     } else {
-                        item.deleteModel(selectedModel.modelID);
-                        dispatch(actions.saveToolPath(headType, item));
+                        dispatch(actions.updateToolPath(headType, item.id, {
+                            modelIDs: item.modelIDs.filter(id => id !== selectedModel.modelID)
+                        }));
                     }
                 }
             });

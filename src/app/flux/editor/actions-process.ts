@@ -18,7 +18,7 @@ import { getToolPathType } from '../../toolpaths/utils';
 import { toast } from '../../ui/components/Toast';
 import { makeSceneToast } from '../../ui/views/toasts/SceneToast';
 import definitionManager from '../manager/DefinitionManager';
-import DeleteToolPathOperation from '../operation-history/DeleteToolPathOperation';
+import OperationPlanChange from '../operation-history/OperationPlanChange';
 import { baseActions } from './actions-base';
 import { acceptGcodeResult, beginGcodeTask, invalidateGcode } from './gcode-generation';
 
@@ -38,24 +38,29 @@ export const processActions = {
         const toolPathGroup = getState()[headType].toolPathGroup as ToolPathGroup;
         const activeMachine: Machine = getState().machine.activeMachine;
 
-        // start progress
-        dispatch(
-            baseActions.updateState(headType, {
-                stage: STEP_STAGE.CNC_LASER_GENERATING_TOOLPATH,
-                progress: progressStatesManager.updateProgress(STEP_STAGE.CNC_LASER_GENERATING_TOOLPATH, 0)
-            })
-        );
-
-        toolPathGroup.computeReferenceBox();
-
-        // start generate toolpath
-        // A tool path whose objects are all hidden returns no task.
         const toolPathTasks = toolPathGroup.toolPaths
-            .filter(toolPath => toolPath.visible)
-            .map(toolPath => {
-                return toolPathGroup.getGenerateToolPathTask(toolPath.id);
-            })
-            .filter(task => task);
+            .filter(path => path.visible && path.hasVisibleModels())
+            .map(path => toolPathGroup.getGenerateToolPathTask(path.id))
+            .filter(Boolean);
+
+        const count = toolPathTasks.length;
+        if (count === 0) {
+            // Reordering valid results changes the assembled file only.
+            if (toolPathGroup.canGenerateGcode()) {
+                const { shouldGenerateGcodeCounter } = getState()[headType];
+                dispatch(baseActions.updateState(headType, {
+                    shouldGenerateGcodeCounter: shouldGenerateGcodeCounter + 1
+                }));
+            }
+            return;
+        }
+        progressStatesManager.startProgress(
+            PROCESS_STAGE.CNC_LASER_GENERATE_TOOLPATH_AND_PREVIEW, [count, count, 1]
+        );
+        dispatch(baseActions.updateState(headType, {
+            stage: STEP_STAGE.CNC_LASER_GENERATING_TOOLPATH,
+            progress: progressStatesManager.updateProgress(STEP_STAGE.CNC_LASER_GENERATING_TOOLPATH, 0)
+        }));
 
         // TODO: This hardcode is used for backward compatibility of Snapmaker Original, remove this later.
         toolPathTasks.forEach(task => { task.identifier = activeMachine?.identifier; });
@@ -71,30 +76,17 @@ export const processActions = {
     },
 
     preview: (headType) => (dispatch, getState) => {
-        const { SVGActions, toolPathGroup, progressStatesManager } = getState()[headType];
-        let visibleToolPathsLength = 0;
-        toolPathGroup.toolPaths.forEach(toolPath => {
-            if (toolPath.visible && toolPath.hasVisibleModels()) {
-                visibleToolPathsLength += 1;
-            }
-        });
-        if (visibleToolPathsLength > 0) {
-            progressStatesManager.startProgress(
-                PROCESS_STAGE.CNC_LASER_GENERATE_TOOLPATH_AND_PREVIEW,
-                [visibleToolPathsLength, visibleToolPathsLength, 1], // generate gcode consider as one task
-            );
+        const { SVGActions, toolPathGroup } = getState()[headType];
+        toolPathGroup.computeReferenceBox();
+        toolPathGroup.checkoutToolPathStatus();
+        const active = toolPathGroup.toolPaths.filter(path => path.visible && path.hasVisibleModels());
+        if (!active.length || toolPathGroup.getOperationIssues().some(issue => issue.blocking)) {
+            dispatch(processActions.clearGcodeFile(headType));
+            dispatch(processActions.showModelGroupObject(headType));
+            dispatch(baseActions.updateState(headType, { needToPreview: true }));
+            return;
         }
-
-        // add docs?
-        toolPathGroup.toolPaths.forEach(toolPath => {
-            toolPath.setWarningStatus();
-            toolPath.clearModelObjects();
-            toolPathGroup.toolPathObjects.remove(toolPath.object);
-            toolPath.object = toolPath.object.clone();
-            toolPathGroup.toolPathObjects.add(toolPath.object);
-        });
-
-        logSvgSlice(headType, visibleToolPathsLength);
+        logSvgSlice(headType, active.length);
 
         dispatch(
             baseActions.updateState(headType, {
@@ -346,12 +338,7 @@ export const processActions = {
                     : { multiPassEnabled: true })
             };
         }
-        toolPathGroup.saveToolPath(toolPath, { materials, origin }, false);
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
+        dispatch(processActions.changePlan(headType, group => group.saveToolPath(toolPath, { materials, origin }, false)));
         return toolPath;
     },
 
@@ -370,31 +357,51 @@ export const processActions = {
         toolPathGroup.selectOneToolPathId(toolPathId);
     },
 
+    changePlan: (headType, edit: (group: ToolPathGroup) => void, fileOnly = false) => (dispatch, getState) => {
+        const { toolPathGroup } = getState()[headType];
+        const before = toolPathGroup.snapshotPlan();
+        const onChange = () => {
+            const { modelGroup } = getState()[headType];
+            toolPathGroup.checkoutToolPathStatus();
+            if (fileOnly) {
+                dispatch(baseActions.updateState(headType, { ...invalidateGcode(modelGroup), needToPreview: true }));
+                return;
+            }
+            if (headType === HEAD_CNC) {
+                toolPathGroup.clearMeshPreview();
+                dispatch(processActions.clearSolidSimulation(headType));
+            } else {
+                dispatch(processActions.showSimulationInPreview(headType, false));
+            }
+            dispatch(processActions.resetSimulationPreviewState(headType));
+            if (!toolPathGroup.checkHasToolPathsWithFile() || toolPathGroup.getOperationIssues().some(issue => issue.blocking)) {
+                dispatch(processActions.showModelGroupObject(headType));
+            }
+            dispatch(baseActions.updateState(headType, {
+                ...invalidateGcode(modelGroup),
+                simulationNeedToPreview: true,
+                needToPreview: true
+            }));
+            dispatch(baseActions.render(headType));
+        };
+        edit(toolPathGroup);
+        const operations = new CompoundOperation();
+        operations.push(new OperationPlanChange(toolPathGroup, before, onChange));
+        onChange();
+        dispatch(operationHistoryActions.setOperations(headType, operations));
+    },
+
     saveToolPath: (headType, toolPath) => (dispatch, getState) => {
-        const { materials, autoPreviewEnabled, displayedType } = getState()[headType];
-
-        const origin: Origin = getState()[headType].origin;
-        const toolPathGroup: ToolPathGroup = getState()[headType].toolPathGroup;
-
-        if (toolPathGroup.getToolPath(toolPath.id)) {
-            toolPathGroup.updateToolPath(toolPath.id, toolPath, { materials, origin });
-        } else {
-            toolPathGroup.saveToolPath(toolPath, { materials, origin }, false);
-        }
-        if (autoPreviewEnabled) {
+        const { materials, origin, autoPreviewEnabled, displayedType } = getState()[headType];
+        dispatch(processActions.changePlan(headType, group => group.saveToolPath(toolPath, { materials, origin }, false)));
+        if (autoPreviewEnabled || displayedType === DISPLAYED_TYPE_TOOLPATH) {
             dispatch(processActions.preview(headType));
         }
-        if (displayedType !== DISPLAYED_TYPE_TOOLPATH) {
-            dispatch(
-                baseActions.updateState(headType, {
-                    simulationNeedToPreview: true,
-                    displayedType: DISPLAYED_TYPE_MODEL,
-                    needToPreview: true,
-                    isChangedAfterGcodeGenerating: true
-                })
-            );
-        }
-        dispatch(projectActions.autoSaveEnvironment(headType));
+    },
+
+    duplicateOperation: (headType, id, name) => (dispatch, getState) => {
+        const { materials, origin } = getState()[headType];
+        dispatch(processActions.changePlan(headType, group => group.duplicateOperation(id, name, { materials, origin })));
     },
 
     setToolPathPreviewColor: (headType, toolPathId, previewColor) => (dispatch, getState) => {
@@ -404,20 +411,8 @@ export const processActions = {
     },
 
     updateToolPath: (headType, toolPathId, newState) => (dispatch, getState) => {
-        const { toolPathGroup, materials } = getState()[headType];
-        toolPathGroup.updateToolPath(toolPathId, newState, { materials });
-        if (headType === HEAD_CNC) {
-            dispatch(processActions.invalidateCncSimulations(headType));
-        } else {
-            dispatch(processActions.showSimulationInPreview(headType, false));
-            dispatch(processActions.resetSimulationPreviewState(headType));
-        }
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
-        dispatch(projectActions.autoSaveEnvironment(headType));
+        const { materials } = getState()[headType];
+        dispatch(processActions.changePlan(headType, group => group.updateToolPath(toolPathId, newState, { materials })));
     },
 
     /**
@@ -428,98 +423,22 @@ export const processActions = {
         if (headType !== HEAD_CNC) {
             return;
         }
-        const { toolPathGroup } = getState()[headType];
-        if (!toolPathGroup.updateToolChangeZOffset(toolPathId, toolChangeZOffset)) {
-            return;
+        if (getState()[headType].toolPathGroup.getToolPath(toolPathId)) {
+            dispatch(processActions.changePlan(headType, group => group.updateToolChangeZOffset(toolPathId, toolChangeZOffset), true));
         }
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
-        dispatch(projectActions.autoSaveEnvironment(headType));
     },
 
-    toolPathToUp: (headType, toolPathId) => (dispatch, getState) => {
-        const { toolPathGroup } = getState()[headType];
-        toolPathGroup.toolPathToUp(toolPathId);
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
-        dispatch(projectActions.autoSaveEnvironment(headType));
-    },
+    toolPathToUp: (headType, id) => processActions.changePlan(headType, group => group.toolPathToUp(id)),
 
-    toolPathToDown: (headType, toolPathId) => (dispatch, getState) => {
-        const { toolPathGroup } = getState()[headType];
-        toolPathGroup.toolPathToDown(toolPathId);
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
-        dispatch(projectActions.autoSaveEnvironment(headType));
-    },
+    toolPathToDown: (headType, id) => processActions.changePlan(headType, group => group.toolPathToDown(id)),
 
-    toolPathToTop: (headType, toolPathId) => (dispatch, getState) => {
-        const { toolPathGroup } = getState()[headType];
-        toolPathGroup.toolPathToTop(toolPathId);
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
-        dispatch(projectActions.autoSaveEnvironment(headType));
-    },
+    toolPathToTop: (headType, id) => processActions.changePlan(headType, group => group.toolPathToTop(id)),
 
-    toolPathToBottom: (headType, toolPathId) => (dispatch, getState) => {
-        const { toolPathGroup } = getState()[headType];
-        toolPathGroup.toolPathToBottom(toolPathId);
-        dispatch(
-            baseActions.updateState(headType, {
-                isChangedAfterGcodeGenerating: true
-            })
-        );
-        dispatch(projectActions.autoSaveEnvironment(headType));
-    },
+    toolPathToBottom: (headType, id) => processActions.changePlan(headType, group => group.toolPathToBottom(id)),
 
-    deleteToolPath: (headType, selectedToolPathIDArray) => (dispatch, getState) => {
-        const { toolPathGroup, displayedType, modelGroup } = getState()[headType];
-
-        const operations = new CompoundOperation();
-        selectedToolPathIDArray.forEach(id => {
-            const operation = new DeleteToolPathOperation({
-                target: toolPathGroup._getToolPath(id),
-                models: modelGroup?.models,
-                toolPathGroup
-            });
-            operations.push(operation);
-            toolPathGroup.deleteToolPath(id);
-        });
-
-        dispatch(operationHistoryActions.setOperations(headType, operations));
-        if (headType === HEAD_CNC) {
-            dispatch(processActions.invalidateCncSimulations(headType));
-        } else {
-            dispatch(processActions.showSimulationInPreview(headType, false));
-            dispatch(processActions.resetSimulationPreviewState(headType));
-        }
-
-        let newDisplayedType = displayedType;
-        let newNeedToPreview = false;
-        if (!toolPathGroup.checkHasToolPathsWithFile()) {
-            newDisplayedType = DISPLAYED_TYPE_MODEL;
-            newNeedToPreview = true;
-        }
-        dispatch(
-            baseActions.updateState(headType, {
-                displayedType: newDisplayedType,
-                needToPreview: newNeedToPreview,
-                isChangedAfterGcodeGenerating: true
-            })
-        );
-    },
+    deleteToolPath: (headType, ids) => processActions.changePlan(headType, group => {
+        ids.forEach(id => group.deleteToolPath(id));
+    }),
 
     commitGenerateToolPath: (headType, toolPathId) => (dispatch, getState) => {
         const { progressStatesManager } = getState()[headType];
@@ -712,6 +631,12 @@ export const processActions = {
     commitGenerateViewPath: headType => (dispatch, getState) => {
         const { toolPathGroup, materials, progressStatesManager } = getState()[headType];
 
+        const viewPathInfos = toolPathGroup.getCommitGenerateViewPathInfos({ materials });
+
+        if (!viewPathInfos || viewPathInfos.length === 0) {
+            return;
+        }
+
         progressStatesManager.startProgress(PROCESS_STAGE.CNC_LASER_VIEW_PATH, [1, 1]);
         dispatch(
             baseActions.updateState(headType, {
@@ -720,12 +645,6 @@ export const processActions = {
                 progress: progressStatesManager.updateProgress(STEP_STAGE.CNC_LASER_GENERATING_VIEWPATH, 0.01)
             })
         );
-
-        const viewPathInfos = toolPathGroup.getCommitGenerateViewPathInfos({ materials });
-
-        if (!viewPathInfos || viewPathInfos.length === 0) {
-            return;
-        }
 
         controller.commitViewPathTask({
             taskId: uuid(),

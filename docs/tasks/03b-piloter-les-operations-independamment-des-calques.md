@@ -1,6 +1,6 @@
 # 03B — Piloter les opérations indépendamment des calques
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -20,8 +20,8 @@ Associer plusieurs traitements à une même géométrie et en modifier l’ordre
 
 ## Critères d’acceptation
 
-- [ ] Deux opérations sur le même contour partagent le dessin et gardent leurs propres paramètres. Modifier une copie ne change pas l’original.
-- [ ] Le fichier généré suit l’ordre affiché des seules opérations actives. Une étape requise mais désactivée produit une explication avant génération.
+- [x] Deux opérations sur le même contour partagent le dessin et gardent leurs propres paramètres. Modifier une copie ne change pas l’original.
+- [x] Le fichier généré suit l’ordre affiché des seules opérations actives. Une étape requise mais désactivée produit une explication avant génération.
 
 ## Tests et recette
 
@@ -31,6 +31,12 @@ Associer plusieurs traitements à une même géométrie et en modifier l’ordre
 ## Point de vigilance
 
 Une opération désactivée ne doit pas survivre dans un ancien parcours en cache. Associer chaque calcul à la révision des objets et des paramètres.
+
+## Vérification de la branche
+
+[Recette des opérations, captures et limites](../validation-03b.md)
+
+Les contrôles ciblés couvrent la duplication, le tri, les dépendances, l’historique et les exports locaux CNC et laser après restauration des données du projet. L’ouverture d’une archive dans l’application complète reste à vérifier.
 
 ## Points d’entrée
 

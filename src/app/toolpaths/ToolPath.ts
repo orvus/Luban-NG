@@ -1,4 +1,4 @@
-import { includes } from 'lodash';
+import { cloneDeep, includes } from 'lodash';
 import * as THREE from 'three';
 import { v4 as uuid } from 'uuid';
 import { Box2, Group } from 'three';
@@ -54,6 +54,14 @@ class ToolPath {
 
     // { modelID, meshObj, toolPathFile, status}
     public modelMap = new Map();
+
+    // Drawing layers are selection aids. These object IDs remain fixed if a
+    // layer moves or an object disappears, until the user removes the link.
+    private modelIDs: string[];
+
+    public dependsOn: string[] = [];
+
+    public pendingTaskId: string | null = null;
 
     public gcodeConfig;
 
@@ -115,7 +123,13 @@ class ToolPath {
         this.object.visible = visible;
         // modelIDs lists every linked model, hidden ones too. visibleModelIDs
         // leaves hidden models out; files without modelIDs still use it.
-        this.visibleModelIDs = (modelIDs || visibleModelIDs).map((v) => v);
+        const linked = modelIDs ?? visibleModelIDs;
+        this.visibleModelIDs = Array.isArray(linked) ? [...new Set(linked)] : [];
+        // Never silently promote an invalid required step to optional on import.
+        // An empty ID is unresolved and can be removed in the required-step UI.
+        const dependencies = options.dependsOn === undefined ? [] : options.dependsOn;
+        this.dependsOn = Array.isArray(dependencies)
+            ? [...new Set(dependencies.map(ref => (typeof ref === 'string' ? ref : '')))] : [''];
 
         for (const modelID of this.visibleModelIDs) {
             this.modelMap.set(modelID, {
@@ -125,14 +139,19 @@ class ToolPath {
             });
         }
 
-        this.gcodeConfig = { ...gcodeConfig };
+        this.gcodeConfig = cloneDeep({ ...gcodeConfig });
         this.colorFilter = Array.isArray(colorFilter) ? colorFilter.map(entry => ({ ...entry })) : [];
         this.previewColor = Array.isArray(previewColor) ? [previewColor[0], previewColor[1], previewColor[2]] : null;
-        this.toolParams = { ...toolParams };
+        this.toolParams = cloneDeep({ ...toolParams });
         this.modelGroup = modelGroup;
 
         this.materials = { ...materials };
         this.origin = { ...origin };
+        // Repair the legacy material-test format only once, on import.
+        if (!modelIDs) {
+            this.reconcileLinkedModels();
+        }
+        this.modelIDs = [...this.modelMap.keys()];
 
         this.checkoutToolPathStatus();
     }
@@ -207,8 +226,7 @@ class ToolPath {
         }
     }
 
-    public getState() {
-        this.reconcileLinkedModels();
+    private refreshVisibleModels() {
         this.visibleModelIDs = this.modelGroup.models
             .filter((model) => {
                 return (
@@ -218,7 +236,10 @@ class ToolPath {
             .map((model) => {
                 return model.modelID;
             });
+    }
 
+    public getState() {
+        this.refreshVisibleModels();
         return {
             id: this.id,
             headType: this.headType,
@@ -234,18 +255,15 @@ class ToolPath {
             modelMode: this.modelMode,
             // object: this.object,
             visibleModelIDs: this.visibleModelIDs,
-            modelIDs: [...this.modelMap.keys()],
+            modelIDs: [...this.modelIDs],
+            dependsOn: [...this.dependsOn],
             toolPathFiles: this.visibleModelIDs.map(
                 (v) => this.modelMap.get(v)?.toolPathFile
             ),
-            gcodeConfig: {
-                ...this.gcodeConfig,
-            },
+            gcodeConfig: cloneDeep(this.gcodeConfig),
             colorFilter: this.colorFilter.map(entry => ({ ...entry })),
             previewColor: this.previewColor ? [...this.previewColor] : null,
-            toolParams: {
-                ...this.toolParams,
-            },
+            toolParams: cloneDeep(this.toolParams),
             materials: {
                 ...this.materials,
             },
@@ -261,7 +279,8 @@ class ToolPath {
     }
 
     public hasVisibleModels() {
-        return this.getState().visibleModelIDs.length > 0;
+        this.refreshVisibleModels();
+        return this.visibleModelIDs.length > 0;
     }
 
     public updateState(toolPath) {
@@ -277,6 +296,16 @@ class ToolPath {
             materials = this.materials,
             visibleModelIDs = this.visibleModelIDs,
         } = toolPath;
+        if (toolPath.dependsOn) {
+            this.dependsOn = [...toolPath.dependsOn];
+        }
+        if (toolPath.modelIDs && !this.sameModelIds(toolPath.modelIDs, this.modelIDs)) {
+            this.invalidateCalculation();
+            this.modelIDs = [...toolPath.modelIDs];
+            this.modelMap = new Map(this.modelIDs.map(id => [id, {
+                meshObj: null, status: IDLE, toolPathFile: null
+            }]));
+        }
         this.name = name;
         this.check = check;
         this.visible = visible;
@@ -284,16 +313,12 @@ class ToolPath {
         this.object.visible = visible;
 
         this.visibleModelIDs = visibleModelIDs;
-        this.gcodeConfig = {
-            ...gcodeConfig,
-        };
+        this.gcodeConfig = cloneDeep(gcodeConfig);
         this.colorFilter = Array.isArray(colorFilter) ? colorFilter.map(entry => ({ ...entry })) : [];
         if (Array.isArray(previewColor)) {
             this.previewColor = [previewColor[0], previewColor[1], previewColor[2]];
         }
-        this.toolParams = {
-            ...toolParams,
-        };
+        this.toolParams = cloneDeep(toolParams);
         this.materials = {
             ...materials,
         };
@@ -314,7 +339,6 @@ class ToolPath {
     }
 
     private _getModels(): SvgModel[] {
-        this.reconcileLinkedModels();
         const models = this.modelGroup.getModels<SvgModel>();
         return models.filter((model) => {
             return (
@@ -330,6 +354,7 @@ class ToolPath {
         const modelObj = this.modelMap.get(modelId);
         modelObj.meshObj && this.object && this.object.remove(modelObj.meshObj);
         this.modelMap.delete(modelId);
+        this.modelIDs = this.modelIDs.filter(id => id !== modelId);
     }
 
     public getBoundingBox(): Box2 {
@@ -351,26 +376,15 @@ class ToolPath {
      * Generate toolpath task to server, need to call `commitToolPathTaskArray`
      */
     public getGenerateToolPathTask(): GenerateToolPathTask | null {
-        if (this.status === FAILED) {
-            this.clearModelObjects();
-            return null;
-        }
-
         this.checkoutToolPathStatus();
-        if (this.status === SUCCESS) {
+        if (!this.visible || this.status === SUCCESS || !this.visibleModelIDs.length) {
             return null;
         }
-
         const taskInfos = this.getSelectModelsAndToolPathInfo();
-
-        // if (taskInfos.length !== this.visibleModelIDs.length) {
-        //     // const newIds = taskInfos.map(v => v.modelID);
-        //     // const filterIds = this.visibleModelIDs.filter(v => !newIds.includes(v)) || [];
-        //     // for (const filterId of filterIds) {
-        //     //     this.deleteModel(filterId);
-        //     // }
-        // }
-
+        const types = getToolPathType(taskInfos);
+        if (types.length !== 1 || types[0] !== this.type) {
+            return null;
+        }
         const data = [];
 
         for (let i = 0; i < taskInfos.length; i++) {
@@ -385,8 +399,11 @@ class ToolPath {
             return null;
         }
 
+        // The worker echoes this token. A stable operation ID cannot identify
+        // which revision of its drawing/parameters a late response belongs to.
+        this.pendingTaskId = uuid();
         const task = {
-            taskId: this.id,
+            taskId: this.pendingTaskId,
             modelId: '',
             headType: this.headType,
             visible: this.visible,
@@ -507,6 +524,7 @@ class ToolPath {
 
     public onGenerateToolpathFinail() {
         this.checkoutStatus();
+        this.pendingTaskId = null;
         this.removeAllNonMeshObj();
     }
 
@@ -564,12 +582,27 @@ class ToolPath {
         }
     }
 
+    public invalidateCalculation() {
+        this.pendingTaskId = null;
+        this.status = WARNING;
+        this.clearModelObjects();
+        for (const value of this.modelMap.values()) {
+            value.status = WARNING;
+            value.toolPathFile = null;
+        }
+    }
+
     public checkoutToolPathStatus() {
+        this.refreshVisibleModels();
         const taskInfos = this.getSelectModelsAndToolPathInfo();
-        const lastConfigJson = JSON.stringify(taskInfos);
+        // Z offsets between tools affect file assembly, not cutter geometry.
+        const lastConfigJson = JSON.stringify(
+            [this.visible, this.dependsOn, this.modelIDs, taskInfos],
+            (key, value) => (key === 'toolChangeZOffset' ? undefined : value)
+        );
 
         if (this.lastConfigJson !== lastConfigJson) {
-            this.status = WARNING;
+            this.invalidateCalculation();
             this.lastConfigJson = lastConfigJson;
         }
 
@@ -577,9 +610,9 @@ class ToolPath {
             this.status = WARNING;
         }
 
-        if (!taskInfos || taskInfos.length === 0) {
-            console.error('The models of tool path is empty');
+        if (!taskInfos.length) {
             this.status = FAILED;
+            return;
         } else if (!taskInfos.find((v) => v.visible)) {
             this.status = WARNING;
         }
@@ -710,8 +743,10 @@ class ToolPath {
     }
 
     public clearModelObjects() {
+        // Selection highlighting can clone the group, so child identities
+        // are not guaranteed to match modelMap after a selection change.
+        this.object.remove(...this.object.children.slice());
         for (const value of this.modelMap.values()) {
-            this.object.remove(value.meshObj);
             value.meshObj = null;
         }
     }
