@@ -24,6 +24,7 @@ import { RootState } from '../../../../flux/index.def';
 import useSetState from '../../../../lib/hooks/set-state';
 import i18n from '../../../../lib/i18n';
 import { toFixed } from '../../../../lib/numeric-utils';
+import { ReachDetails, useReach } from '../../CncLaserShared/ReachPanel';
 import { NumberInput as Input } from '../../../components/Input';
 import Select from '../../../components/Select';
 import TipTrigger from '../../../components/TipTrigger';
@@ -54,9 +55,6 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
         activeMachine?.metadata?.modules,
         activeModules,
     ), [activeMachine, activeModules]);
-    const maxX = reachableSize.x;
-    const maxY = reachableSize.y;
-
     // workpiece
     const [workpiece, updateWorkpiece] = useSetState<Workpiece>({
         shape: !materials.isRotate ? WorkpieceShape.Rectangle : WorkpieceShape.Cylinder,
@@ -64,11 +62,17 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
             diameter: materials.diameter,
             length: materials.length,
         } : {
-            x: limitToReach(materials.x, maxX),
-            y: limitToReach(materials.y, maxY),
+            x: materials.x,
+            y: materials.y,
             z: materials.z,
         }
     });
+
+    const reach = useReach(HEAD_LASER, workpiece.size);
+    // On A350/10 W keep the original stock visible. Only explicit edits
+    // use the new plate limits. Other machines retain the legacy clamp.
+    const maxX = reach ? undefined : reachableSize.x;
+    const maxY = reach ? undefined : reachableSize.y;
 
     const setWorkpieceShape = useCallback((shape: WorkpieceShape) => {
         updateWorkpiece({
@@ -295,6 +299,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                 <div className="margin-bottom-16 font-weight-bold">
                     {i18n._('key-Term/Workpiece Size')}
                 </div>
+                <ReachDetails reach={reach} />
                 {
                     workpiece.shape === WorkpieceShape.Rectangle && (
                         <div className="sm-flex">
@@ -315,7 +320,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                                         suffix="mm"
                                         disabled={inProgress || settingSizeDisabled}
                                         value={toFixed(limitToReach((workpiece.size as RectangleWorkpieceSize).x, maxX), 1)}
-                                        max={maxX}
+                                        max={reach?.plate?.x ?? reachableSize.x}
                                         min={2}
                                         onChange={(value) => {
                                             setWorkpieceSize({
@@ -332,7 +337,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                                         suffix="mm"
                                         disabled={inProgress || settingSizeDisabled}
                                         value={toFixed(limitToReach((workpiece.size as RectangleWorkpieceSize).y, maxY), 1)}
-                                        max={maxY}
+                                        max={reach?.plate?.y ?? reachableSize.y}
                                         min={10}
                                         onChange={(value) => {
                                             setWorkpieceSize({
@@ -369,7 +374,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                                         suffix="mm"
                                         disabled={inProgress || settingSizeDisabled}
                                         value={toFixed((workpiece.size as CylinderWorkpieceSize).length, 1)}
-                                        max={maxY}
+                                        max={reachableSize.y}
                                         min={10}
                                         onChange={(value) => {
                                             setWorkpieceSize({
@@ -385,7 +390,7 @@ const JobSetupView = React.forwardRef<JobSetupViewHandle, {}>((_, ref) => {
                                         suffix="mm"
                                         disabled={inProgress || settingSizeDisabled}
                                         value={toFixed((workpiece.size as CylinderWorkpieceSize).diameter, 1)}
-                                        max={maxX}
+                                        max={reachableSize.x}
                                         min={2}
                                         onChange={(value) => {
                                             setWorkpieceSize({

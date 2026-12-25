@@ -1,6 +1,6 @@
 # 01E — Reproduire et corriger la surallocation de l’aperçu CNC signalée dans la PR nº 5
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@
 
 ## Critères d’acceptation
 
-- [ ] Les deux SVG produisent les mêmes dimensions physiques à une cellule près et des grilles comparables à pas égal. L’aperçu à plat du cas fourni reste sous un million de points au pas de 0,1 mm.
-- [ ] Les trajectoires et les commandes utiles du G-code sont inchangées avant et après correction. La fiche de recette distingue les résultats locaux des chiffres annoncés par la PR.
+- [x] Les deux SVG produisent les mêmes dimensions physiques à une cellule près et des grilles comparables à pas égal. L’aperçu à plat du cas fourni reste sous un million de points au pas de 0,1 mm.
+- [x] Les trajectoires et les commandes utiles du G-code sont inchangées avant et après correction. La fiche de recette distingue les résultats locaux des chiffres annoncés par la PR.
 
 ## Tests et recette
 
@@ -31,6 +31,10 @@
 ## Point de vigilance
 
 Le correctif vise la grille d’aperçu. Vérifier qu’une conversion déjà effectuée à l’import ne soit pas appliquée une seconde fois.
+
+## Vérification de la branche
+
+[Mesures de grille, mémoire et comparaison des commandes CNC](../validation-01e.md)
 
 ## Points d’entrée
 

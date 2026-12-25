@@ -3,6 +3,7 @@ import _ from 'lodash';
 import { pathWithRandomSuffix } from '../../../../shared/lib/random-utils';
 import SVGParser from '../../../../shared/lib/SVGParser';
 import { CncToolPathGenerator, CncReliefToolPathGenerator, CncMeshToolPathGenerator } from '../../../lib/ToolPathGenerator';
+import { createPreviewBudget } from '../../../lib/ToolPathGenerator/cncPreviewGrid';
 import logger from '../../../lib/logger';
 import { PROCESS_MODE_MESH } from '../../../constants';
 import { polyUnion } from '../../../../shared/lib/clipper/cLipper-adapter';
@@ -10,7 +11,7 @@ import sendMessage from '../utils/sendMessage';
 
 const log = logger('service:TaskManager');
 
-const generateCncViewPath = async (modelInfo, onProgress) => {
+const generateCncViewPath = async (modelInfo, onProgress, reserve) => {
     const { sourceType, mode, uploadName } = modelInfo;
     const modelPath = `${process.env.Tmpdir}/${uploadName}`;
 
@@ -22,7 +23,7 @@ const generateCncViewPath = async (modelInfo, onProgress) => {
         generator.on('progress', (p) => {
             onProgress(p);
         });
-        const viewPath = await generator.generateViewPathObj(svg, modelInfo);
+        const viewPath = await generator.generateViewPathObj(svg, modelInfo, reserve);
         return new Promise((resolve) => {
             resolve(viewPath);
         });
@@ -111,6 +112,7 @@ const generateViewPath = (modelInfos) => {
     const outputFilePath = `${process.env.Tmpdir}/${outputFilename}`;
 
     const reps = [];
+    const reserve = createPreviewBudget();
 
     let targetDepth = 0;
     for (let i = 0; i < modelInfos.length; i++) {
@@ -118,7 +120,7 @@ const generateViewPath = (modelInfos) => {
         targetDepth = Math.max(targetDepth, modelInfo.gcodeConfig.targetDepth);
         reps.push(generateCncViewPath(modelInfo, (p) => {
             onProgress(p * (i + 1) / modelInfos.length);
-        }));
+        }, reserve));
     }
     onProgress(1);
     // Stock block thickness: job workpiece Z when set, else deepest cut + pad
@@ -156,7 +158,7 @@ const generateViewPath = (modelInfos) => {
             });
         }).catch(e => {
             reject(
-                sendMessage({ status: 'fail', value: e })
+                sendMessage({ status: 'fail', value: e instanceof RangeError ? e.message : e })
             );
         });
     });

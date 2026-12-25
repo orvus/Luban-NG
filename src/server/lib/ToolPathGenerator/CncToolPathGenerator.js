@@ -5,6 +5,7 @@
 
 import EventEmitter from 'events';
 import { flip, rotate, scale, translate } from '../../../shared/lib/SVGParser';
+import { previewCoordinates, previewGrid } from './cncPreviewGrid';
 import { svgToSegments } from './SVGFill';
 import Normalizer from './Normalizer';
 import XToBToolPath from '../ToolPath/XToBToolPath';
@@ -392,8 +393,8 @@ export default class CNCToolPathGenerator extends EventEmitter {
         };
     }
 
-    generateViewPathObj(svg, modelInfo) {
-        return this._generateViewPathObj(svg, modelInfo);
+    generateViewPathObj(svg, modelInfo, reserve) {
+        return this._generateViewPathObj(svg, modelInfo, reserve);
     }
 
     _calculateOffsetBox(viewPaths, p1, p2, offset) {
@@ -437,7 +438,8 @@ export default class CNCToolPathGenerator extends EventEmitter {
         }
     }
 
-    _generateViewPathObj(svg, modelInfo) {
+    _generateViewPathObj(input, modelInfo, reserve) {
+        const svg = previewCoordinates(input, modelInfo.transformation);
         this.emit('progress', 0.05);
         const { sourceType, mode, transformation, gcodeConfig, toolParams } = modelInfo;
 
@@ -455,14 +457,10 @@ export default class CNCToolPathGenerator extends EventEmitter {
         const off = Math.min(radiusNeeded, toolShaftDiameter * 0.5);
         const offDesity = off * this.density;
 
-        const svgWidth = svg.viewBox[0] + svg.viewBox[2];
-        const svgHeight = svg.viewBox[1] + svg.viewBox[3];
+        const { width, height, perimeter } = previewGrid(svg, this.density, off, this.isRotate ? Number(this.diameter) : null, reserve);
 
         scale(svg, { x: this.density, y: this.density });
         translate(svg, offDesity, offDesity);
-
-        const width = Math.round(svgWidth * this.density + 2 * offDesity);
-        const height = Math.round(svgHeight * this.density + 2 * offDesity);
 
         const viewPaths = [];
 
@@ -508,7 +506,6 @@ export default class CNCToolPathGenerator extends EventEmitter {
 
         if (this.isRotate) {
             data = [];
-            const perimeter = Math.round(this.diameter * Math.PI * this.density);
 
             for (let j = 0; j <= height; j++) {
                 data[j] = [];

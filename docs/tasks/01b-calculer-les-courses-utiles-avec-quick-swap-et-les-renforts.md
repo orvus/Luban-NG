@@ -1,6 +1,6 @@
 # 01B — Calculer les courses utiles avec Quick Swap et les renforts
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@ Afficher la même zone accessible dans la configuration du brut, le dessin, le c
 
 ## Critères d’acceptation
 
-- [ ] Les quatre cas sans kit, Quick Swap seul, renforts seuls et les deux kits donnent des bornes traçables pour chaque tête. Les cas non documentés restent à confirmer.
-- [ ] Changer de montage recalcule les limites sans redimensionner ni déplacer les objets. Toute opération devenue inaccessible est signalée.
+- [x] Les quatre cas sans kit, Quick Swap seul, renforts seuls et les deux kits donnent des bornes traçables pour chaque tête. Les cas non documentés restent à confirmer.
+- [x] Changer de montage recalcule les limites sans redimensionner ni déplacer les objets. Toute opération devenue inaccessible est signalée.
 
 ## Tests et recette
 
@@ -31,6 +31,10 @@ Afficher la même zone accessible dans la configuration du brut, le dessin, le c
 ## Point de vigilance
 
 Le volume d’impression 3D ne suffit pas pour déduire les courses de la CNC. Une cote inconnue empêche de conclure à la compatibilité.
+
+## Vérification de la branche
+
+[Table des montages, sources, captures et réserves de validation](../validation-01b.md)
 
 ## Points d’entrée
 
