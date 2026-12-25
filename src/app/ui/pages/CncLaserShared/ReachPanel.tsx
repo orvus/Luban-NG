@@ -70,7 +70,7 @@ type PanelProps = {
     box?: Parameters<typeof exceedsSpan>[1];
 };
 
-export default function ReachPanel({ headType, boundary, box }: PanelProps) {
+export default function ReachPanel({ headType, boundary, box }: PanelProps): React.ReactElement | null {
     const reach = useReach(headType);
     const editor = useSelector((state: RootState) => state[headType]);
     if (!reach) {
