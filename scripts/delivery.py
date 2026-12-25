@@ -69,7 +69,12 @@ def collect(drop, app):
     shutil.copyfile(ROOT / "docs/test-windows.md", drop / "README.md")
     source = drop / "source"
     source.mkdir(exist_ok=True)
-    for path in ["LICENSE", "docs/Environment-Windows.md", "docs/Development.md", ".gitmodules"]:
+    samples = sorted((drop / "projects").glob("*.snap*"))
+    if app is not None and {path.name for path in samples} != {
+            "laser-flat.snaplzr", "laser-rotary.snaplzr", "cnc-flat.snapcnc", "cnc-rotary.snapcnc"}:
+        raise ValueError("Expected the four native 00B projects in the test package")
+    for path in ["LICENSE", "docs/Environment-Windows.md", "docs/Development.md",
+                 "docs/registre-amont.md", "docs/upstream.json", ".gitmodules"]:
         shutil.copyfile(ROOT / path, source / Path(path).name.lstrip("."))
     git(ROOT, "archive", "-o", str(source / "luban-ng.zip"), revision, "--", ".",
         ":(exclude)resources/fonts", ":(exclude)src/app/resources/fonts/Interstate-*")

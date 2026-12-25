@@ -64,4 +64,4 @@ bash scripts/verify.sh full
 npm run build
 ```
 
-Le contrôle complet exécute les outils Python, la compilation de la plateforme, Tape, ESLint et Stylint. La dernière commande produit une arborescence applicative locale. Elle n’installe rien sur la machine de l’utilisateur. Le [workflow Windows](../.github/workflows/ng-foundations.yml) vise seulement la branche de travail et les déclenchements manuels. Il ne crée ni tag ni release.
+Le contrôle complet exécute les outils Python, la compilation de la plateforme, Tape, ESLint et Stylint. La dernière commande produit une arborescence applicative locale. Elle n’installe rien sur la machine de l’utilisateur. La recette 00A–00C ciblait la branche des fondations. La [CI actuelle](ci-ng.md) couvre aussi les contributions. Il ne crée ni tag ni release.

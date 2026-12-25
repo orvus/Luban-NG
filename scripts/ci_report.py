@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 
-FAIL = re.compile(r"^not ok\b|\berror TS\d+|\berror in\b|\b(?:error|failed|fatal|exception)\b|\w+Error:", re.I)
+FAIL = re.compile(r"^not ok\b|\berror TS\d+|\berror in\b|\b(?:error|failed|fatal|exception)\b(?!;)|\w+Error:", re.I)
 ANSI = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
 
 
@@ -34,6 +34,9 @@ def report(stage, cmd, folder):
         "node": version("node", "--version"),
         "npm": version("npm", "--version"),
     }
+    electron = Path("node_modules/electron/package.json")
+    if electron.is_file():
+        metadata["electron"] = json.loads(electron.read_text(encoding="utf-8"))["version"]
     clock = time.monotonic()
     first = last = ""
     with (folder / (stage + ".log")).open("w", encoding="utf-8") as log:

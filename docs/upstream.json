@@ -1,0 +1,134 @@
+{
+  "JPaulMora": {
+    "repository": "JPaulMora/Luban-Next",
+    "revision": "96aba0f5fdb2359172893a57cf56d96e2f147f1f",
+    "author": "Juan Mora",
+    "license": "AGPL-3.0-or-later",
+    "patches": [
+      {
+        "task": "01B",
+        "commit": "b172d5084c7512eb8f4c8dc26f8a86605fbe01f4",
+        "author": "Juan Mora",
+        "title": "Fix: Limit laser job size to the reachable bed",
+        "check": "included",
+        "path": "src/app/machines/rectangleWorkSize.js"
+      },
+      {
+        "task": "07B",
+        "commit": "bbb9b497e691ece9798eb83298eccdbd1ce2667b",
+        "author": "Juan Mora",
+        "title": "Feature: Pause a CNC job when the next tool changes",
+        "check": "ancestor"
+      },
+      {
+        "task": "07B",
+        "commit": "ba0bcfea19ea64e47af8dd6b2d21147b6cdef2e7",
+        "author": "Juan Mora",
+        "title": "Perf: Rapid most of the CNC tool-change Z move",
+        "check": "included",
+        "path": "src/shared/lib/cncToolChange.ts"
+      }
+    ]
+  },
+  "Snapmaker": {
+    "repository": "Snapmaker/Luban",
+    "revision": "db573f5dff3c6db2361e198d120fb3481088196b",
+    "author": "duanbo1",
+    "license": "AGPL-3.0-or-later",
+    "patches": [
+      {
+        "task": "04B",
+        "commit": "e44dd394a5874388a9bcacc826c94a3668706182",
+        "author": "RAY",
+        "title": "Fix/dxf scale (#2528)",
+        "check": "ancestor"
+      }
+    ]
+  },
+  "rmcc": {
+    "repository": "rmcc/Luban",
+    "revision": "ebeef8155c7ea27c3e3304eeb6bc2ccea840f86e",
+    "author": "Ricardo Cerqueira",
+    "license": "AGPL-3.0-or-later",
+    "patches": [
+      {
+        "task": "01B",
+        "commit": "55c65e2fa1c8f18e439ae1e32d5b8514da0163fe",
+        "author": "Ricardo Cerqueira",
+        "title": "Fix: Adjust laser work area when quickswap modules are installed",
+        "check": "conflict"
+      },
+      {
+        "task": "01B",
+        "commit": "f36c5934e692dc4dc59c112a9f81a1d0eba20fdd",
+        "author": "Ricardo Cerqueira",
+        "title": "Fix: Adjust CNC work area when quickswap modules are installed",
+        "check": "conflict"
+      },
+      {
+        "task": "04B",
+        "commit": "f1c89220095f0d90e3c294f3d5618202116bad4e",
+        "author": "Ricardo Cerqueira",
+        "title": "Fix: Unbreak the DXF loader",
+        "check": "conflict"
+      },
+      {
+        "task": "04B",
+        "commit": "b305eef4bde939bda78b503cfcb8bf363561c4f5",
+        "author": "Ricardo Cerqueira",
+        "title": "Improvement: Drop the custom DXF parser",
+        "check": "conflict"
+      },
+      {
+        "task": "04B",
+        "commit": "1b9e25061749ccb5f440b58b567055582f1dbea4",
+        "author": "Ricardo Cerqueira",
+        "title": "Improvement: More DXF fixes",
+        "check": "conflict"
+      },
+      {
+        "task": "06H",
+        "commit": "8d77c7d7fbd0f8dcc79bc8019bfc342e43c74417",
+        "author": "Ricardo Cerqueira",
+        "title": "Fix: Respect the alpha channels in raster images for engraving",
+        "check": "applies"
+      },
+      {
+        "task": "13F",
+        "commit": "ac808378870b90b5913e90b0803b2d10f09c7429",
+        "author": "Ricardo Cerqueira",
+        "title": "Improvement: Fix font sizes varying depending on the presence of ascenders/descenders",
+        "check": "applies"
+      },
+      {
+        "task": "13F",
+        "commit": "59aef2b50917477a96b3502047afa0d318608bd5",
+        "author": "Ricardo Cerqueira",
+        "title": "Improvement: Replace font-scanner with a pure JS get-system-fonts+fontkit combo",
+        "check": "conflict"
+      },
+      {
+        "task": "13F",
+        "commit": "447a93df4dabbc75d1e92a77daec75ee6b148efd",
+        "author": "Ricardo Cerqueira",
+        "title": "Improvement: Support font styles",
+        "check": "conflict"
+      }
+    ]
+  },
+  "TechJeeper": {
+    "repository": "TechJeeper/LubanCNC",
+    "revision": "7395c59bf4bd905547c9a6c84343c2ba6dc5120a",
+    "author": "TechJeeper",
+    "license": "AGPL-3.0-or-later",
+    "patches": [
+      {
+        "task": "07B",
+        "commit": "92e90896afe6527899db7f5301be365272ed139c",
+        "author": "google-labs-jules[bot]",
+        "title": "feat: add multi-tool reference zeroing to CNC post-processor",
+        "check": "applies"
+      }
+    ]
+  }
+}

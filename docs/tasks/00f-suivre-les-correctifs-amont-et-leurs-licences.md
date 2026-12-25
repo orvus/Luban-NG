@@ -1,6 +1,6 @@
 # 00F — Suivre les correctifs amont et leurs licences
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,8 +20,8 @@
 
 ## Critères d’acceptation
 
-- [ ] Chaque changement importé est relié à un auteur, un commit et une preuve avant/après.
-- [ ] Le dossier de livraison distingue les dépendances disponibles en source des composants à examiner avant redistribution.
+- [x] Chaque changement importé est relié à un auteur, un commit et une preuve avant/après.
+- [x] Le dossier de livraison distingue les dépendances disponibles en source des composants à examiner avant redistribution.
 
 ## Tests et recette
 
@@ -31,6 +31,10 @@
 ## Point de vigilance
 
 Une licence du dépôt ne suffit pas à caractériser les dépendances et ressources embarquées. Suspendre la redistribution du composant si son statut reste incertain.
+
+## Recette et preuves
+
+[Registre et preuves de comparaison](../registre-amont.md)
 
 ## Points d’entrée
 

@@ -35,7 +35,7 @@ Fermer NG et conserver une copie privée des deux fichiers de préférences actu
 
 Les tests couvrent les confirmations, les chemins avec espaces, les profils imbriqués, la sauvegarde, une erreur sur la deuxième écriture et la restauration des données déjà modifiées. Un démarrage simulé exerce le module principal avec une réponse de version supérieure, un téléchargement annoncé et une panne réseau. Le serveur est simulé. Les contrôles exigent l’absence de toute demande de mise à jour ou d’installation.
 
-Le [workflow Windows](../.github/workflows/ng-foundations.yml) prévoit un essai supplémentaire sur une machine GitHub jetable. Il installe en silence un paquet local, vérifie les raccourcis et les fichiers témoins puis le désinstalle. Il ne distribue aucun binaire. Les profils et associations sont des témoins synthétiques. Le bilan d’exécution figure dans la [recette des fondations](validation-00abc.md).
+Le [workflow Windows](../.github/workflows/ng-foundations.yml) prévoit un essai supplémentaire sur une machine GitHub jetable. Il installe en silence un paquet local, vérifie les raccourcis et les fichiers témoins puis le désinstalle. Depuis 00D, le [mode d’essai explicite](ci-ng.md) conserve le paquet non signé pendant sept jours. Les profils et associations sont des témoins synthétiques. Le bilan d’exécution figure dans la [recette des fondations](validation-00abc.md).
 
 ## Fenêtre avant et après
 

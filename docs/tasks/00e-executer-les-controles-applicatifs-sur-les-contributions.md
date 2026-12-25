@@ -1,6 +1,6 @@
 # 00E — Exécuter les contrôles applicatifs sur les contributions
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -20,7 +20,7 @@ Compléter les contrôles des fiches et des routines par une vérification repro
 ## Critères d’acceptation
 
 - [ ] Une contribution externe déclenche les contrôles applicatifs sans accès aux secrets de publication ni aux machines.
-- [ ] Un échec de compilation ou de test apparaît dans le résumé avec la commande, la version et le premier défaut.
+- [x] Un échec de compilation ou de test apparaît dans le résumé avec la commande, la version et le premier défaut.
 
 ## Tests et recette
 
@@ -30,6 +30,10 @@ Compléter les contrôles des fiches et des routines par une vérification repro
 ## Point de vigilance
 
 Éviter l’exécution privilégiée de code tiers et les publications de test involontaires. Conserver une voie de vérification locale.
+
+## Recette et preuves
+
+[Contrôles des contributions](../ci-ng.md)
 
 ## Points d’entrée
 

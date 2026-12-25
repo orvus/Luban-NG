@@ -1,6 +1,6 @@
 # 00G — Automatiser les captures et la recette visuelle de l’éditeur
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -19,8 +19,8 @@ Fournir au relecteur des preuves comparables pour chaque changement d’interfac
 
 ## Critères d’acceptation
 
-- [ ] Le rapport relie chaque image au scénario et à la révision. Les images montrent l’interface réellement exécutée.
-- [ ] Un débordement de texte français, un contrôle masqué ou une alerte devenue invisible sont détectables sur petite fenêtre.
+- [x] Le rapport relie chaque image au scénario et à la révision. Les images montrent l’interface réellement exécutée.
+- [x] Un débordement de texte français, un contrôle masqué ou une alerte devenue invisible sont détectables sur petite fenêtre.
 
 ## Tests et recette
 
@@ -30,6 +30,10 @@ Fournir au relecteur des preuves comparables pour chaque changement d’interfac
 ## Point de vigilance
 
 Une différence visuelle doit pouvoir être examinée. Interdire la mise à jour silencieuse de la référence et distinguer rendu logiciel et rendu natif.
+
+## Recette et preuves
+
+[Recette Electron, seuils et captures avant/après](../visual-00g.md). Le banc mesure la visibilité des alertes et boutons en français. Il couvre la sauvegarde, la reprise après rechargement du rendu et la réouverture des archives natives. Les tests Tape couvrent aussi les entrées de session invalides et le refus d’une référence incompatible.
 
 ## Points d’entrée
 

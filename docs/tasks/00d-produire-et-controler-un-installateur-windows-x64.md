@@ -1,6 +1,6 @@
 # 00D — Produire et contrôler un installateur Windows x64
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P0
 
@@ -31,6 +31,10 @@ Obtenir un exécutable identifiable et testable à partir d’une révision pré
 ## Point de vigilance
 
 Une compilation Linux ne constitue pas un essai d’installation sous Windows. Isoler les publications des vérifications de contributions.
+
+## Recette et preuves
+
+[Essai Windows x64](../test-windows.md)
 
 ## Points d’entrée
 
