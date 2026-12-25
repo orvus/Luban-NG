@@ -43,7 +43,7 @@ P0 couvre les fondations et contrôles prioritaires. P1 couvre les fonctions de 
 
 | ID | Tâche | Priorité | État | Prérequis |
 | --- | --- | --- | --- | --- |
-| [01A](01a-decrire-les-configurations-materielles-de-la-famille-a350.md) | Décrire les configurations matérielles de la famille A350 | P0 | À faire | [00A](00a-reproduire-lenvironnement-de-developpement-sur-windows-et-wsl.md) |
+| [01A](01a-decrire-les-configurations-materielles-de-la-famille-a350.md) | Décrire les configurations matérielles de la famille A350 | P0 | En revue | [00A](00a-reproduire-lenvironnement-de-developpement-sur-windows-et-wsl.md) |
 | [01B](01b-calculer-les-courses-utiles-avec-quick-swap-et-les-renforts.md) | Calculer les courses utiles avec Quick Swap et les renforts | P0 | À faire | [00B](00b-constituer-un-corpus-de-non-regression-sans-machine.md), [01A](01a-decrire-les-configurations-materielles-de-la-famille-a350.md) |
 | [01C](01c-verifier-la-tete-et-le-montage-a-la-connexion.md) | Vérifier la tête et le montage à la connexion | P0 | À faire | [01A](01a-decrire-les-configurations-materielles-de-la-famille-a350.md), [01B](01b-calculer-les-courses-utiles-avec-quick-swap-et-les-renforts.md) |
 | [01D](01d-controler-le-repere-de-travail-et-les-deplacements-manuels.md) | Contrôler le repère de travail et les déplacements manuels | P0 | À faire | [01B](01b-calculer-les-courses-utiles-avec-quick-swap-et-les-renforts.md), [01C](01c-verifier-la-tete-et-le-montage-a-la-connexion.md) |

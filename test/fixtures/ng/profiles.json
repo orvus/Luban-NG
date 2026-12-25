@@ -1,0 +1,58 @@
+[
+    {
+        "schema": 1,
+        "id": "cnc-flat",
+        "name": "CNC 200 W · À plat",
+        "revision": 2,
+        "machineIdentifier": "Snapmaker 2.0 A350",
+        "catalogueVersion": "7e242269c21925f5e12474315a2ef416c8839a1d",
+        "variant": "A350",
+        "toolHead": "levelTwoCNCToolheadForSM2",
+        "mode": "flat",
+        "platform": "cnc",
+        "quickSwap": "unknown",
+        "bracing": "absent"
+    },
+    {
+        "schema": 1,
+        "id": "cnc-rotary",
+        "name": "CNC 200 W · Rotatif",
+        "revision": 1,
+        "machineIdentifier": "Snapmaker 2.0 A350",
+        "catalogueVersion": "7e242269c21925f5e12474315a2ef416c8839a1d",
+        "variant": "A350T",
+        "toolHead": "levelTwoCNCToolheadForSM2",
+        "mode": "rotary",
+        "platform": "cnc",
+        "quickSwap": "absent",
+        "bracing": "unknown"
+    },
+    {
+        "schema": 1,
+        "id": "laser-flat",
+        "name": "Laser 10 W · À plat",
+        "revision": 3,
+        "machineIdentifier": "Snapmaker 2.0 A350",
+        "catalogueVersion": "7e242269c21925f5e12474315a2ef416c8839a1d",
+        "variant": "F350",
+        "toolHead": "levelTwoLaserToolheadForSM2",
+        "mode": "flat",
+        "platform": "laser",
+        "quickSwap": "absent",
+        "bracing": "absent"
+    },
+    {
+        "schema": 1,
+        "id": "laser-rotary",
+        "name": "Laser 10 W · Rotatif",
+        "revision": 1,
+        "machineIdentifier": "Snapmaker 2.0 A350",
+        "catalogueVersion": "7e242269c21925f5e12474315a2ef416c8839a1d",
+        "variant": "unknown",
+        "toolHead": "levelTwoLaserToolheadForSM2",
+        "mode": "rotary",
+        "platform": "unknown",
+        "quickSwap": "unknown",
+        "bracing": "unknown"
+    }
+]
