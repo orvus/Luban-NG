@@ -62,7 +62,9 @@ function workshop(headType, isRotate) {
         generateModel: (head, model) => () => models.push({ headType: head, ...model }),
         clearGcodeFile: () => () => { editor.gcodeFile = null; },
         resetProcessState: () => () => { editor.needToPreview = true; },
-        setWorkpiece: () => () => {},
+        setWorkpiece: (head, shape, size) => () => {
+            editor.materials = { ...editor.materials, ...size };
+        },
         updateWorkpieceObject: () => () => {},
         setOrigin: () => () => {}
     };
@@ -109,6 +111,7 @@ function workshop(headType, isRotate) {
         state,
         models,
         toolpaths,
+        useLot: item => dispatch(actions.applyMaterialLot(headType, item)),
         apply: profile => dispatch(actions.applyHardwareProfile(headType, profile)),
         reopen: async (env) => {
             await dispatch(actions.onRecovery(headType, env, false, false));
@@ -228,5 +231,165 @@ test('01A | malformed, mismatched and stale declarations never validate a capabi
         t.equal(ref.source, 'src/app/machines/snapmaker-a350.ts');
     }
     t.deepEqual(laserRefs.travelMm.value.max, [345, 357, 334], 'catalogue reference only');
+    t.end();
+});
+
+const {
+    compatibility, duplicateLot, emptyLot, filterLots, migrateLots, OPERATIONS, parseThickness,
+    readLot, setRestriction, snapshot, stockThickness
+} = require('../src/app/lib/material-lots');
+
+const plywood = {
+    ...emptyLot('p1'),
+    family: 'Wood',
+    name: 'Birch',
+    supplier: 'ABC',
+    reference: 'A15',
+    measured: 2.85,
+    nominal: 3,
+    grain: 'x',
+    notes: 'Two faces',
+    photo: 'data:image/png;base64,QQ=='
+};
+const second = { ...duplicateLot(plywood, 'p2'), reference: 'A16', measured: 2.95, favorite: true };
+
+for (const headType of ['laser', 'cnc']) {
+    const scope = {
+        machine: machine.identifier, module: tools[`${headType}Toolhead`], operation: OPERATIONS[headType][0], rotary: false
+    };
+    test(`05A | ${headType} embeds stock, undoes and reopens two homonymous lots`, async (t) => {
+        const app = workshop(headType, false);
+        addGeometry(app, headType);
+        const library = [plywood, second].map(item => ({ ...item }));
+        const projects = [];
+        for (const lot of library) {
+            t.ok(app.useLot({ lot, scope }));
+            const env = app.read();
+            t.equal(env.materials.z, lot.measured);
+            t.equal(env.machineInfo.materialLot.lot.nominal, 3);
+            t.equal(env.machineInfo.materialLot.lot.photo, '', 'the image remains local');
+            t.equal(app.state[headType].gcodeFile, null);
+            t.ok(app.state[headType].needToPreview);
+            projects.push(env);
+            lot.archived = true;
+            lot.name = 'Archived';
+        }
+        app.undo();
+        t.equal(app.read().materials.z, 2.85);
+        app.undo();
+        t.equal(app.read().materials.z, 5);
+        t.notOk(app.read().machineInfo.materialLot);
+        app.redo();
+        t.equal(app.read().machineInfo.materialLot.lot.id, 'p1');
+        for (const env of projects) {
+            await app.reopen(env);
+            t.deepEqual(app.read().machineInfo.materialLot, env.machineInfo.materialLot);
+            t.equal(app.read().machineInfo.materialLot.lot.name, 'Birch');
+            t.equal(app.read().materials.z, env.materials.z);
+            t.deepEqual(app.read().toolpaths, env.toolpaths);
+        }
+        const old = JSON.parse(JSON.stringify(projects[0]));
+        delete old.machineInfo.materialLot;
+        await app.reopen(old);
+        t.notOk(app.read().machineInfo.materialLot, 'old project clears lot');
+        t.ok(app.useLot({ lot: second, scope }));
+        t.ok(app.useLot(null));
+        t.notOk(app.read().machineInfo.materialLot);
+        t.equal(app.read().materials.z, 2.95, 'detach preserves workpiece');
+        t.end();
+    });
+    test(`05A | ${headType} rejects exclusions and keeps rotary diameter`, (t) => {
+        const excluded = setRestriction(plywood, scope, 'excluded', 'Supplier');
+        const app = workshop(headType, false);
+        t.notOk(app.useLot({ lot: excluded, scope }));
+        t.notOk(app.useLot({ lot: { ...second, archived: true }, scope }));
+        t.notOk(app.useLot({ lot: second, scope: { ...scope, module: 'other' } }));
+        t.deepEqual(filterLots([excluded, second], 'Birch', 'usable', scope), [second]);
+        t.equal(compatibility(excluded, { ...scope, operation: OPERATIONS[headType][1] }), 'unknown');
+        t.equal(compatibility(excluded, { ...scope, module: 'other' }), 'unknown');
+        t.notOk(snapshot({ lot: { ...excluded, rules: [...excluded.rules, ...excluded.rules] }, scope }, headType));
+        const declared = setRestriction(excluded, scope, 'declared', 'Supplier');
+        t.equal(compatibility(declared, scope), 'declared');
+        const rotary = workshop(headType, true);
+        addGeometry(rotary, headType);
+        t.ok(rotary.useLot({ lot: excluded, scope: { ...scope, rotary: true } }));
+        t.equal(rotary.read().materials.diameter, 40);
+        t.equal(rotary.read().materials.z, 5);
+        t.end();
+    });
+}
+
+test('05A | migration is additive, repeatable and preserves unknowns', (t) => {
+    const defs = [
+        { definitionId: 'ply.3', category: 'Plywood', name: 'Cutting 3mm' },
+        { definitionId: 'ply.engrave', category: 'Plywood', name: 'Engraving' },
+        { definitionId: 'bad', category: 'Other', thickness: -1 }
+    ];
+    const initial = JSON.stringify(defs);
+    const migrate = items => migrateLots(items, defs, 'laser', 'a', 'b');
+    const lots = migrate([plywood]);
+    t.equal(lots.length, 3);
+    t.equal(stockThickness(lots[1]), 3);
+    t.equal(stockThickness(lots[2]), null);
+    t.deepEqual(lots[1].rules, []);
+    lots[2].archived = true;
+    t.deepEqual(migrate(lots), lots);
+    t.equal(JSON.stringify(defs), initial);
+    t.deepEqual(migrateLots([], defs, 'cnc', 'a', 'b'), [], 'a cutter is not a material');
+    t.deepEqual(filterLots(lots, 'engrave', 'archived'), [lots[2]]);
+    t.deepEqual(filterLots([plywood, second], 'abc', 'favorites'), [second]);
+    t.equal(parseThickness(' 2,85 '), 2.85);
+    for (const invalid of ['0', '-1', 'Infinity', '3 .0', '2mm', '0x10']) {
+        t.notOk(readLot({ ...plywood, nominal: parseThickness(invalid) }));
+    }
+    t.notOk(readLot({ ...plywood, photo: 'https://host/image' }));
+    t.end();
+});
+
+test('05A | local quota, damaged data and stale writes cannot replace the last library', (t) => {
+    const { loadLots, persistLots } = require('../src/app/lib/material-lots');
+    let value = null;
+    const store = { getItem: () => value, setItem: (key, v) => { value = v; } };
+    const start = loadLots(store);
+    const saved = persistLots(store, start, [plywood]);
+    t.deepEqual(loadLots(store).items, [plywood]);
+    t.throws(() => persistLots(store, start, [second]), /stale/);
+    const full = { ...store, setItem: () => { throw new Error('QuotaExceeded'); } };
+    t.throws(() => persistLots(full, saved, [second]), /QuotaExceeded/);
+    t.deepEqual(loadLots(store).items, [plywood]);
+    value = JSON.stringify([{ ...plywood, rules: [{}] }]);
+    t.ok(loadLots(store).blocked);
+    t.throws(() => persistLots(store, loadLots(store), []), /Unreadable/);
+    value = '{';
+    t.ok(loadLots(store).blocked);
+    t.end();
+});
+
+test('05A | conflicts retain embedded dimensions and both sets of restrictions', async (t) => {
+    const { lotDraft, restoreLot } = require('../src/app/lib/material-lots');
+    const scope = { machine: machine.identifier, module: tools.cncToolhead, rotary: false, operation: 'cnc.contour' };
+    const other = { ...scope, operation: 'cnc.pocket' };
+    const project = snapshot({ lot: setRestriction(plywood, other, 'excluded', 'Test'), scope }, 'cnc');
+    const local = setRestriction({ ...plywood, revision: 3, measured: 8 }, scope, 'excluded', 'Supplier');
+    const copy = lotDraft(project, [local], 'copy');
+    t.ok(copy.conflict);
+    t.equal(copy.lot.id, 'copy');
+    t.equal(copy.lot.measured, 2.85);
+    t.equal(compatibility(copy.lot, scope), 'excluded');
+    t.equal(compatibility(copy.lot, other), 'excluded');
+    t.equal(lotDraft(project, [], 'new').lot.name, 'Birch');
+    t.equal(restoreLot({ lot: local, scope }, 'cnc').lot.measured, 8);
+    const app = workshop('cnc', false);
+    addGeometry(app, 'cnc');
+    t.ok(app.useLot(project));
+    const env = app.read();
+    env.machineInfo.materialLot.lot = local;
+    await app.reopen(env);
+    t.ok(app.state.project.cnc.lotWarning);
+    t.equal(app.read().machineInfo.materialLot.lot.id, local.id);
+    env.machineInfo.materialLot.lot = { ...local, rules: [{}] };
+    await app.reopen(env);
+    t.ok(app.state.project.cnc.lotWarning);
+    t.notOk(app.state.project.cnc.materialLot);
     t.end();
 });

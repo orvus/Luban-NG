@@ -1,6 +1,6 @@
 # 05A — Centraliser les matières et les épaisseurs mesurées
 
-**Statut** · todo
+**Statut** · review
 
 **Priorité** · P1
 
@@ -20,8 +20,8 @@ Retrouver un matériau dans les ateliers CNC et laser et distinguer deux lots po
 
 ## Critères d’acceptation
 
-- [ ] Un contreplaqué annoncé à 3 mm et mesuré à 2,85 mm conserve les deux valeurs. L’atelier affiche celle utilisée pour le calcul.
-- [ ] Un projet conserve le nom et les dimensions de son lot après archivage de la fiche. Une exclusion explicite empêche de proposer une opération incompatible.
+- [x] Un contreplaqué annoncé à 3 mm et mesuré à 2,85 mm conserve les deux valeurs. L’atelier affiche celle utilisée pour le calcul.
+- [x] Un projet conserve le nom et les dimensions de son lot après archivage de la fiche. Une exclusion explicite empêche de proposer une opération incompatible.
 
 ## Tests et recette
 
@@ -31,6 +31,8 @@ Retrouver un matériau dans les ateliers CNC et laser et distinguer deux lots po
 ## Point de vigilance
 
 Un essai enregistré ne suffit pas à établir qu’un matériau convient au laser. Conserver la provenance des informations et les restrictions du profil.
+
+[Recette, captures et limites de la bibliothèque](../validation-05a.md)
 
 ## Points d’entrée
 
